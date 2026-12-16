@@ -1,3 +1,4 @@
+import { NotificationWorker } from '../../notifications/notification-worker.js';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { TracerService } from '@nestjs/observe';
 import { recordCompletion, type ScrapeMetrics } from './scrape-metrics.js';
@@ -67,6 +68,8 @@ export class TransactionalIngestionService {
     private readonly leaseConfig: LeaseConfigService,
 
     private readonly persistence: JobIngestionPersistenceService,
+    @Inject(NotificationWorker)
+    private readonly worker: Pick<NotificationWorker, 'wake'>,
     @Optional()
     @Inject(TracerService)
     private readonly metrics?: ScrapeMetrics,
@@ -279,6 +282,12 @@ export class TransactionalIngestionService {
 
     switch (outcome.kind) {
       case 'COMPLETED':
+        // Only committed new vacancies can have added rows to the notification queue.
+        if (
+          !outcome.result.replayed &&
+          outcome.result.persistence.jobsCreated > 0
+        )
+          this.worker.wake();
         if (this.metrics) recordCompletion(this.metrics, outcome.result);
         return outcome.result;
 

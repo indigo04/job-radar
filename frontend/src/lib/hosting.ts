@@ -13,9 +13,9 @@ export function browserRewrites(env: HostingEnvironment) {
   const base = env.JOBRADAR_INTERNAL_API_URL;
   if (
     !base ||
-    !/^https:\/\/[a-z0-9]+(?:-[a-z0-9]+)*\.onrender\.com\/api\/v1$/.test(base)
+    !/^https:\/\/[a-z0-9]+(?:-[a-z0-9]+)*\.up\.railway\.app\/api\/v1$/.test(base)
   ) {
-    throw new Error("Expected the HTTPS Render API in JOBRADAR_INTERNAL_API_URL");
+    throw new Error("Expected the HTTPS Railway API in JOBRADAR_INTERNAL_API_URL");
   }
   return ["/auth/google", "/auth/google/callback", "/auth/logout", "/profile"].map(
     (path) => ({ source: "/api/v1" + path, destination: base + path }),

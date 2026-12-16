@@ -3,8 +3,9 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
+const railway = JSON.parse(readFileSync('backend/railway.json', 'utf8'));
 const frontend = 'https://jobradar-synthetic.vercel.app';
-const api = 'https://jobradar-synthetic.onrender.com/api/v1';
+const api = 'https://jobradar-synthetic.up.railway.app/api/v1';
 const env = {
   PATH: process.env.PATH,
   HOME: process.env.HOME,
@@ -21,10 +22,13 @@ const env = {
 };
 
 /** Check compiled startup code in a separate process with synthetic values only. */
-test('Render preflight accepts a complete environment and stops before migrations on a bad callback', () => {
+test('Railway preflight accepts a complete environment and stops before migrations on a bad callback', () => {
+  assert.equal(railway.build.builder, 'DOCKERFILE');
+  assert.equal(railway.deploy.healthcheckPath, '/api/v1');
+  assert.deepEqual(railway.deploy.preDeployCommand, ['npm run migrate:hosted']);
   const check = spawnSync('npm', ['run', 'check:production'], { cwd: 'backend', env, encoding: 'utf8' });
   assert.equal(check.status, 0, check.stderr);
-  const invalid = spawnSync('npm', ['run', 'start:hosted'], {
+  const invalid = spawnSync('npm', railway.deploy.preDeployCommand[0].split(' ').slice(1), {
     cwd: 'backend', encoding: 'utf8', env: { ...env, GOOGLE_REDIRECT_URI: api + '/auth/google/callback' },
   });
   assert.equal(invalid.status, 1);

@@ -108,15 +108,18 @@ function fixture(
   );
   const persist = vi.spyOn(persistence, 'persist');
   const leases = new ScrapeRunLeaseService(db, config);
+  const wake = vi.fn();
   const ingestion = new TransactionalIngestionService(
     db,
     config,
     persistence,
+    { wake },
     metrics,
   );
   return {
     tx,
     transaction,
+    wake,
     persist,
     acquire: () => leases.acquire(input),
     heartbeat: () => leases.heartbeat('r', input),
@@ -452,6 +455,7 @@ describe('backend collection metrics', () => {
     const aborted = fixture(run, [source], metrics);
     aborted.transaction.mockRejectedValueOnce(new Error('rollback'));
     await expect(aborted.complete()).rejects.toThrow('rollback');
+    expect(aborted.wake).not.toHaveBeenCalled();
     expect(events).toEqual([]);
     const first = fixture(run, [source], metrics);
     first.tx.scrapeRun.update.mockResolvedValueOnce({
@@ -462,7 +466,17 @@ describe('backend collection metrics', () => {
       status: 'PARTIAL',
     });
     await first.complete();
-    await fixture(completed, [source], metrics).complete();
+    expect(first.wake).toHaveBeenCalledOnce();
+    const replay = fixture(completed, [source], metrics);
+    await replay.complete();
+    expect(replay.wake).not.toHaveBeenCalled();
+    const unchanged = fixture(run, [source]);
+    unchanged.tx.scrapeRun.update.mockResolvedValueOnce({
+      ...completed,
+      jobsCreated: 0,
+    });
+    await unchanged.complete();
+    expect(unchanged.wake).not.toHaveBeenCalled();
     expect(events).toEqual([
       ['scrape_sources', { source: 'DOU', status: 'PARTIAL' }],
       ['scrape_duration_ms', 1000],

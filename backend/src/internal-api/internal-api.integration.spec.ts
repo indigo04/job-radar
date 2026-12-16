@@ -1,3 +1,4 @@
+import { NotificationWorker } from '../notifications/notification-worker.js';
 import { MatchingService } from '../matching/matching.service.js';
 import 'reflect-metadata';
 
@@ -49,6 +50,8 @@ describe('Internal API authentication', () => {
       .overrideProvider(InternalSourcesService)
       .useValue({})
       .overrideProvider(MatchingService)
+      .useValue({})
+      .overrideProvider(NotificationWorker)
       .useValue({})
       .overrideProvider(TransactionalIngestionService)
       .useValue({})

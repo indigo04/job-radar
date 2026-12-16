@@ -11,7 +11,7 @@ Next.js 16 App Router and React 19 render the owner workspace. Tailwind CSS 4 ha
 
 ## Vercel
 
-Set the project root to `frontend`. For Production, set `JOBRADAR_API_URL=/api/v1` and `JOBRADAR_INTERNAL_API_URL=https://YOUR-SERVICE.onrender.com/api/v1` at build time and runtime. Rebuild after changing either value. The build validates the Render address and configures four [browser rewrites](src/lib/hosting.ts). Sign-in, callback, logout and profile updates share the Vercel origin. Server reads use the Render address and allow 90 seconds for a cold start. See the [deployment guide](../deploy/README.md) for OAuth and smoke checks.
+Set the project root to `frontend`. For Production, set `JOBRADAR_API_URL=/api/v1` and `JOBRADAR_INTERNAL_API_URL=https://my-api-production.up.railway.app/api/v1` at build time and runtime. Rebuild after changing either value. Replace the example hostname with the generated Railway public domain. The build validates the Railway address and configures four [browser rewrites](src/lib/hosting.ts). Sign-in, callback, logout and profile updates share the Vercel origin. Server reads use the Railway address and allow 90 seconds for a cold start. See the [deployment guide](../deploy/README.md) for OAuth and smoke checks.
 
 ## Local development
 

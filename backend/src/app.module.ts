@@ -1,5 +1,4 @@
 import { ProfileController } from './matching/profile.controller.js';
-import { NotificationWorker } from './notifications/notification-worker.js';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 
@@ -31,6 +30,6 @@ import { InternalApiModule } from './internal-api/internal-api.module.js';
     ProfileController,
   ],
 
-  providers: [NotificationWorker, AppService, JobsReadGuard, OwnerAuthService],
+  providers: [AppService, JobsReadGuard, OwnerAuthService],
 })
 export class AppModule {}

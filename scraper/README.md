@@ -4,7 +4,7 @@ The standalone NestJS CLI collects vacancies from Djinni, DOU and Jobico, normal
 
 ## MacBook collection for the hosted dashboard
 
-Follow the [deployment guide](../deploy/README.md) and use the [hosted environment template](../deploy/scraper.env.example). From this directory, build with `npm run build` and run `node --env-file=.env.production dist/main.js plan` before switching to `once` or `schedule`. Use the backend's HTTPS Render address and shared ingestion key. Keep the database, Google, Observe and notification credentials on the backend. The longer API timeouts allow for a sleeping instance.
+Follow the [deployment guide](../deploy/README.md) and use the [hosted environment template](../deploy/scraper.env.example). From this directory, build with `npm run build` and run `node --env-file=.env.production dist/main.js plan` before switching to `once` or `schedule`. Use the backend's HTTPS Railway public address and shared ingestion key. Keep the database, Google, Observe and notification credentials on the backend. The longer API timeouts allow for a sleeping instance.
 
 ## Project setup
 

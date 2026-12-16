@@ -96,7 +96,7 @@ function fixture(payload) {
   );
   const runs = new InternalScrapeRunsController(
     new ScrapeRunLeaseService(db, config),
-    new TransactionalIngestionService(db, config, persistence),
+    new TransactionalIngestionService(db, config, persistence, { wake() {} }),
   );
 
   // Invoke the real handlers with the backend's input schemas. The client picks

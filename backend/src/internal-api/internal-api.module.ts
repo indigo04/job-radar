@@ -1,3 +1,4 @@
+import { NotificationWorker } from '../notifications/notification-worker.js';
 import { NotificationQueue } from '../notifications/notification-queue.js';
 import { MatchingService } from '../matching/matching.service.js';
 import { Module } from '@nestjs/common';
@@ -39,6 +40,7 @@ import { ScrapeRunLeaseService } from './lease/scrape-run-lease.service.js';
     InternalSourcesService,
     MatchingService,
     NotificationQueue,
+    NotificationWorker,
     JobPersistenceService,
     SkillPersistenceService,
     JobIngestionPersistenceService,
@@ -48,6 +50,7 @@ import { ScrapeRunLeaseService } from './lease/scrape-run-lease.service.js';
   exports: [
     MatchingService,
     NotificationQueue,
+    NotificationWorker,
     InternalApiKeyGuard,
     LeaseConfigService,
     ScrapeRunLeaseService,

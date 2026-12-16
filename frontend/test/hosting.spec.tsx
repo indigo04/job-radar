@@ -4,7 +4,7 @@ import { browserRewrites } from "../src/lib/hosting";
 const env = {
   VERCEL_ENV: "production",
   JOBRADAR_API_URL: "/api/v1",
-  JOBRADAR_INTERNAL_API_URL: "https://job-radar.onrender.com/api/v1",
+  JOBRADAR_INTERNAL_API_URL: "https://job-radar.up.railway.app/api/v1",
 };
 
 describe("same-origin browser API", () => {
@@ -26,11 +26,14 @@ describe("same-origin browser API", () => {
 
   it.each([
     undefined,
-    "http://api.onrender.com/api/v1",
-    "https://secret@api.onrender.com/api/v1",
-    "https://api.onrender.com.example.org/api/v1",
-    "https://api.onrender.com/api/v1?test=1",
-    "https://api.onrender.com/api/v1/internal",
+    "https://api.onrender.com/api/v1",
+    "https://up.railway.app/api/v1",
+    "https://api.up.railway.app:8443/api/v1",
+    "http://api.up.railway.app/api/v1",
+    "https://secret@api.up.railway.app/api/v1",
+    "https://api.up.railway.app.example.org/api/v1",
+    "https://api.up.railway.app/api/v1?test=1",
+    "https://api.up.railway.app/api/v1/internal",
   ])("rejects invalid destinations before building", (url) => {
     expect(() => browserRewrites({ ...env, JOBRADAR_INTERNAL_API_URL: url })).toThrow(
       "JOBRADAR_INTERNAL_API_URL",

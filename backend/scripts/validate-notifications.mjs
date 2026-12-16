@@ -95,7 +95,10 @@ await withIngestionFixture(
         }),
         1,
       );
-      await notifications.poll();
+      const retry = await prisma.notification.findFirstOrThrow({
+        where: { ...where, status: 'PENDING' },
+      });
+      assert.equal(await notifications.poll(), retry.availableAt.getTime());
       assert.equal(calls.length, 2);
       await prisma.notification.updateMany({
         where: { ...where, status: 'PENDING' },
@@ -123,7 +126,8 @@ await withIngestionFixture(
         ),
       );
       await prisma.$transaction(persist);
-      await notifications.poll();
+      // An empty outbox must leave both Railway and Neon free to sleep.
+      assert.equal(await notifications.poll(), Infinity);
       assert.equal(calls.length, 3);
       console.log(
         'Verified 50-point partial match, rollback, replay, concurrent claims, independent retries and deduplication.',

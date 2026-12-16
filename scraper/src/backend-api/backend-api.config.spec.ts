@@ -37,8 +37,8 @@ describe('parseBackendApiConfig', () => {
   it.each([
     ['http://127.0.0.1:4000/api/v1/', 'http://127.0.0.1:4000/api/v1'],
     [
-      'https://example.onrender.com/api/v1/',
-      'https://example.onrender.com/api/v1',
+      'https://example-production.up.railway.app/api/v1/',
+      'https://example-production.up.railway.app/api/v1',
     ],
     ['http://[::1]:4000/api/v1', 'http://[::1]:4000/api/v1'],
   ])('normalizes API URL %s', (apiUrl, expected) => {

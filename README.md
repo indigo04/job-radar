@@ -16,7 +16,9 @@ Docker Compose can run PostgreSQL alone for development or the [complete local s
 
 ## Free hosting
 
-The [deployment guide](deploy/README.md) covers a personal deployment on Vercel Hobby (Next.js), Render Free (NestJS) and Neon Free (PostgreSQL). The scraper runs on the owner's MacBook. The [Render Blueprint](render.yaml) creates one web service. Google sign-in uses the stable Vercel domain. PostgreSQL keeps the editable profile across backend restarts. Render can sleep between requests, so the first request and pending notifications may be delayed.
+The [deployment guide](deploy/README.md) covers Vercel Hobby (Next.js), Railway Free (NestJS) and Neon Free (PostgreSQL). The scraper runs on the owner's MacBook. In Railway, use one service with root `/backend` and config file [`/backend/railway.json`](backend/railway.json). Google sign-in uses the stable Vercel domain. PostgreSQL preserves edited skills and pending notifications across restarts.
+
+[Railway Free](https://docs.railway.com/pricing/free-plan) has a monthly usage allowance. The API can sleep when inactive. With alerts enabled, the server checks the queue at startup and after new vacancies commit. An empty queue has no polling timer. A pending retry can be delayed until the next wake-up. Keep Observe disabled while measuring idle usage.
 
 ## What a collection does
 
@@ -185,7 +187,7 @@ npm run test:observe
 npm run test:containers
 ```
 
-The container test uses ports 43187 and 43188, synthetic credentials and a unique Compose project. It checks migration, Swagger delivery, telemetry credential isolation, source discovery, private server rendering, file persistence after recreating the stack, and PostgreSQL profile initialization, restart and conflict handling. It removes its own images, containers and volumes on completion.
+The container test uses ports 43187 and 43188, synthetic credentials and a unique Compose project. It checks migration, Swagger delivery, telemetry credential isolation, source discovery, private server rendering, file persistence after recreating the stack, and PostgreSQL profile initialization, restart and conflict handling. It also builds the default Railway image and validates its migration tooling offline. It removes its own images, containers and volumes on completion.
 
 The project requires 100% statement, branch, function and line coverage of its production code. The frontend uses Vitest, jsdom and React Testing Library to check rendering and interactions. All three apps have separate end-to-end suites. Playwright checks private server rendering, loading, error recovery, navigation and the production UI at 15 viewport sizes from 320×568 through 5120×2880 against a loopback API fixture. [Browser setup and screenshots](frontend/README.md#browser-tests)
 

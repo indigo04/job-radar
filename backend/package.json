@@ -37,7 +37,7 @@
     "validate:ingestion-http": "node --env-file=.env scripts/validate-ingestion-http.mjs",
     "validate:openapi": "node scripts/validate-openapi.mjs",
     "check:production": "node --input-type=module -e \"import {checkProduction} from './dist/deployment/production.js'; checkProduction(process.env)\"",
-    "start:hosted": "npm run check:production && DATABASE_URL=\"$DATABASE_URL_UNPOOLED\" prisma migrate deploy --config prisma7.config.ts && node dist/prisma/seed.js && node dist/main.js"
+    "migrate:hosted": "npm run check:production && DATABASE_URL=\"$DATABASE_URL_UNPOOLED\" prisma migrate deploy --config prisma7.config.ts && node dist/prisma/seed.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",
@@ -51,6 +51,7 @@
     "dotenv": "^18.0.10",
     "google-auth-library": "^11.4.0",
     "pg": "^8.23.1",
+    "prisma": "^7.10.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "zod": "^4.6.7"
@@ -69,7 +70,6 @@
     "oxlint": "^1.58.0",
     "oxlint-tsgolint": "^7.0.2001",
     "prettier": "^3.4.2",
-    "prisma": "^7.10.1",
     "source-map-support": "^0.5.21",
     "supertest": "^7.0.0",
     "tsx": "^4.23.15",

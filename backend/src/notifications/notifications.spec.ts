@@ -269,6 +269,79 @@ describe('committed notification delivery', () => {
     await shutdown;
     expect(vi.getTimerCount()).toBe(0);
   });
+  it('stays idle after recovery and drains new work after a committed insert', async () => {
+    vi.useFakeTimers();
+    const { service, findFirst, row, updateMany } = worker();
+    findFirst.mockResolvedValue(null);
+    service.wake();
+    expect(vi.getTimerCount()).toBe(0);
+    service.start();
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(findFirst).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+    findFirst
+      .mockResolvedValueOnce(row)
+      .mockResolvedValueOnce({ ...row, id: 'second' });
+    http.mockImplementation(async () => Response.json({ id: 'receipt' }));
+    service.wake();
+    service.wake();
+    await vi.advanceTimersByTimeAsync(4500);
+    expect(http).toHaveBeenCalledTimes(2);
+    expect(updateMany.mock.calls[3][0]).toMatchObject({
+      where: { id: 'second' },
+      data: { status: 'SENT' },
+    });
+    expect(vi.getTimerCount()).toBe(0);
+    await service.onModuleDestroy();
+  });
+
+  it('wakes for an earlier insert without losing a pending retry deadline', async () => {
+    vi.useFakeTimers();
+    const { service, findFirst, row } = worker();
+    const retry = { ...row, availableAt: new Date(Date.now() + 90_000) };
+    findFirst.mockResolvedValue(retry);
+    http.mockImplementation(async () => Response.json({ id: 'receipt' }));
+    service.start();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(http).not.toHaveBeenCalled();
+    findFirst.mockResolvedValueOnce({ ...row, id: 'new' });
+    service.wake();
+    await vi.advanceTimersByTimeAsync(79_999);
+    expect(findFirst).toHaveBeenCalledTimes(3);
+    expect(http).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(http).toHaveBeenCalledTimes(2);
+    await service.onModuleDestroy();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('remembers a commit racing an empty read and backs off after a database failure', async () => {
+    vi.useFakeTimers();
+    const { service, findFirst } = worker();
+    let release!: (value: null) => void;
+    findFirst
+      .mockReturnValueOnce(
+        new Promise<null>((resolve) => {
+          release = resolve;
+        }),
+      )
+      .mockRejectedValueOnce(new Error('database unavailable'))
+      .mockResolvedValue(null);
+    service.start();
+    await vi.advanceTimersByTimeAsync(1500);
+    service.wake();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(findFirst).toHaveBeenCalledOnce();
+    release(null);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(findFirst).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(59_998);
+    expect(findFirst).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(findFirst).toHaveBeenCalledTimes(3);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('skips a lost claim, tolerates a database error, and then persists a confirmed email', async () => {
     const { service, findFirst, updateMany, row } = worker();
     findFirst.mockRejectedValueOnce(new Error('db')).mockResolvedValue(row);

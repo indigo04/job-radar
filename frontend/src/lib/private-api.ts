@@ -16,7 +16,7 @@ export async function readPrivate<T>(path: string): Promise<T | null> {
     headers: { Cookie: session.name + "=" + session.value },
     cache: "no-store",
     redirect: "error",
-    // Allow a sleeping Render instance to start before the first private read.
+    // Allow a sleeping Railway instance to start before the first private read.
     signal: AbortSignal.timeout(90_000),
   });
   if (response.status === 401 || response.status === 403) return null;

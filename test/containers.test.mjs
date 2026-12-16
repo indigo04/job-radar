@@ -170,3 +170,24 @@ test('local stack supports private SSR and preserves edited skills across restar
     await second.close();
   `);
 });
+
+/** The default Docker stage is used by Railway for both pre-deploy and normal startup. */
+test('Railway image contains the migration CLI and starts only the unprivileged API', (t) => {
+  const tag = 'jobradar-test-railway-' + randomUUID();
+  const railway = JSON.parse(readFileSync('backend/railway.json', 'utf8'));
+  const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8' });
+  docker('build', '-t', tag, '-f', 'backend/' + railway.build.dockerfilePath, 'backend');
+  t.after(() => docker('image', 'rm', tag));
+  const [image] = JSON.parse(docker('image', 'inspect', tag));
+  assert.equal(image.Config.User, 'node');
+  assert.deepEqual(image.Config.Cmd, ['node', 'dist/main.js']);
+  assert.ok(!image.Config.Env.some(value => /^(PORT|DATABASE_URL|MATCHING_PROFILE_PATH|INTERNAL_API_KEY)=/.test(value)));
+  const output = docker('run', '--rm', '--network', 'none',
+    '-e', 'DATABASE_URL=postgresql://test@localhost/test', tag, 'sh', '-ec', `
+      test -f dist/main.js && test -f dist/prisma/seed.js
+      test ! -e .env && test ! -e matching-profile.local.json
+      test -f prisma/migrations/20261215130000_owner_profile/migration.sql
+      ./node_modules/.bin/prisma validate --config prisma7.config.ts
+    `);
+  assert.match(output, /schema.*valid/i);
+});

@@ -1,0 +1,108 @@
+import { expect, test, type Page } from "@playwright/test";
+import { jobs } from "./fixtures.mts";
+import { authenticate } from "./session";
+/** Check internal scrolling surfaces too. An overflowing panel can mask broken layout. */
+async function checkWidth(page: Page) {
+  const overflow = await page.evaluate(() => {
+    const nodes = document.querySelectorAll(
+      "html, main, header, form, article, section, fieldset, section a, fieldset > div > div",
+    );
+    return [...nodes]
+      .filter((n) => n.scrollWidth > n.clientWidth + 1)
+      .map((n) => n.className || n.nodeName);
+  });
+  expect(overflow).toEqual([]);
+}
+
+for (const [width, height] of [
+  [320, 568],
+  [360, 800],
+  [390, 844],
+  [600, 900],
+  [768, 1024],
+  [820, 1180],
+  [960, 720],
+  [1024, 768],
+  [1180, 820],
+  [1280, 800],
+  [1440, 960],
+  [1920, 1080],
+  [2560, 1440],
+  [3840, 2160],
+  [5120, 2880],
+]) {
+  test(
+    "responsive dashboard " + width + "x" + height,
+    async ({ page, baseURL }, info) => {
+      await page.setViewportSize({ width, height });
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      await authenticate(page, baseURL!);
+      // A browser GET to the private API would indicate a regression to client fetching.
+      await page.route("**/api/v1/**", (route) => {
+        errors.push(route.request().url());
+        return route.abort();
+      });
+      const capture = async (name: string) => {
+        await checkWidth(page);
+        if (process.env.JOBRADAR_SCREENSHOTS)
+          await page.screenshot({ path: info.outputPath(name + ".png") });
+      };
+      await page.goto("/");
+      await expect(page.getByText("Sign in with Google")).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      await capture("entry");
+      await page.goto("/account");
+      const cards = page.locator(
+        'section[aria-label="Vacancy list"] a[href*="job="]',
+      );
+      await expect(cards).toHaveCount(jobs.length);
+      const detail = page.getByRole("article", { includeHidden: true });
+      if (width >= 960)
+        await expect(page.getByText("Match breakdown")).toBeVisible();
+      else await expect(detail).toBeHidden();
+      await expect(cards.first()).toBeVisible();
+      await capture("dashboard");
+      if (width >= 3840) {
+        const titleSize = await cards
+          .first()
+          .locator("strong")
+          .evaluate((node) => parseFloat(getComputedStyle(node).fontSize));
+        expect(titleSize).toBeGreaterThanOrEqual(30);
+        expect(
+          (await page.locator("main").boundingBox())!.width,
+        ).toBeGreaterThanOrEqual(3000);
+      }
+      if (width <= 672)
+        await page.getByRole("button", { name: "Filters" }).click();
+      await page.getByLabel("Any score").selectOption("50");
+      await expect(page).toHaveURL(/minScore=50/);
+      await expect(cards).toHaveCount(jobs.length);
+      await checkWidth(page);
+      const first = await cards.first().boundingBox();
+      const second = await cards.nth(1).boundingBox();
+      expect(first!.y === second!.y).toBe(width > 672 && width < 960);
+      await cards.last().click();
+      await expect(detail.getByText(jobs[4].description)).toBeVisible();
+      await checkWidth(page);
+      if (width < 960)
+        await page.getByRole("link", { name: "All vacancies" }).click();
+      await cards.first().click();
+      const open = page.getByRole("link", { name: "Open vacancy page" });
+      await expect(open).toHaveAttribute("href", "/jobs/" + jobs[0].id);
+      await capture("selected");
+      await page.goto("/jobs/" + jobs[0].id);
+      await expect(
+        page.getByRole("heading", { name: jobs[0].title, level: 1 }),
+      ).toBeVisible();
+      await expect(page.getByText("Listed skills")).toBeVisible();
+      await capture("vacancy");
+      await page.getByRole("link", { name: "All vacancies" }).click();
+      await page.getByRole("link", { name: "Profile" }).click();
+      await page.getByLabel("Codex level").selectOption("expert");
+      await expect(page.getByText("Unsaved changes")).toBeVisible();
+      await capture("profile");
+      expect(errors).toEqual([]);
+    },
+  );
+}

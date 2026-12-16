@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@theme {
+  --color-ink: #f7f5f8;
+  --color-muted: #aeaab6;
+  --color-edge: #302f38;
+  --color-panel: #131318;
+  --color-control: #17171e;
+  --color-accent: #ff304b;
+  --color-bright: #ff6879;
+  --breakpoint-phone: 23rem;
+  --breakpoint-tablet: 42.0625rem;
+  --breakpoint-split: 60rem;
+  --breakpoint-wide: 78.0625rem;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    font-size: clamp(100%, 1vw, 200%);
+  }
+  body {
+    background:
+      radial-gradient(ellipse at 75% 0, #440d1c55, transparent 46rem),
+      linear-gradient(#ffffff03 1px, transparent 1px) center top / 3rem 3rem,
+      linear-gradient(90deg, #ffffff03 1px, transparent 1px) center top / 3rem
+        3rem,
+      #09090d;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-bright;
+  }
+  button,
+  select {
+    @apply cursor-pointer disabled:cursor-default disabled:opacity-50;
+  }
+  button,
+  a,
+  select,
+  input {
+    @apply touch-manipulation motion-safe:transition-colors;
+  }
+  select,
+  input,
+  fieldset {
+    @apply min-w-0 max-w-full;
+  }
+  select {
+    @apply text-ellipsis;
+  }
+  option {
+    @apply bg-control text-ink;
+  }
+  svg {
+    @apply size-[1.125rem] shrink-0;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply text-balance leading-tight font-semibold tracking-tight;
+  }
+  h3 {
+    @apply text-lg;
+  }
+}

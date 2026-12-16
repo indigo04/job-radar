@@ -1,0 +1,119 @@
+import { expect, it } from 'vitest';
+import { locationEligibility } from './location.js';
+import { profileSchema, type MatchingProfile } from './profile.js';
+import { scoreVacancy } from './score.js';
+
+it.each([
+  [['REMOTE'], null, '', 1, 'remote'],
+  [[], null, 'Fully remote role', 1, 'remote'],
+  [['REMOTE'], 'Remote (Poland)', '', null, 'remote-region-to-confirm'],
+  [
+    ['OFFICE'],
+    null,
+    'No relocation',
+    0,
+    'local-only-or-relocation-unavailable',
+  ],
+  [[], null, 'No relocation', null, 'location-to-confirm'],
+  [
+    ['REMOTE'],
+    null,
+    'No remote, no relocation',
+    0,
+    'local-only-or-relocation-unavailable',
+  ],
+  [['HYBRID'], 'Warsaw', 'Relocation assistance available', 1, 'relocation'],
+  [['OFFICE'], null, 'Можлива релокація до Праги', 1, 'relocation'],
+  [['REMOTE'], 'Remote within Europe', '', null, 'remote-region-to-confirm'],
+  [
+    ['REMOTE'],
+    'Remote',
+    'Must already reside in Poland',
+    null,
+    'remote-region-to-confirm',
+  ],
+  [
+    ['OFFICE'],
+    null,
+    'Local candidates only',
+    0,
+    'local-only-or-relocation-unavailable',
+  ],
+  [['OFFICE'], null, 'No relocation support', null, 'location-to-confirm'],
+  [['REMOTE'], null, 'No remote work', null, 'location-to-confirm'],
+  [[], null, '', null, 'location-to-confirm'],
+  [['OFFICE'], 'Kyiv', '', null, 'location-to-confirm'],
+] as const)(
+  'assesses formats %j, location %s and wording %s',
+  (formats, location, description, fit, reason) => {
+    expect(locationEligibility([...formats], location, description)).toEqual({
+      fit,
+      reason,
+    });
+  },
+);
+
+const job = {
+  title: 'Frontend Developer',
+  description: 'Advanced TypeScript required',
+  englishLevel: 'B1',
+  skills: [{ name: 'TypeScript' }],
+  category: 'FRONTEND',
+  seniority: 'UNKNOWN',
+  location: null,
+  experienceYears: null,
+  workFormat: 'REMOTE',
+} as const;
+const profile: MatchingProfile = {
+  sharedSkills: [{ name: 'TS', level: 'intermediate' }],
+  tracks: [{ role: 'FRONTEND', skills: ['CSS'] }],
+  english: 'B1',
+  locationPolicy: 'REMOTE_OR_RELOCATION',
+};
+
+it('rescoring reflects edits, aliases, track overrides and unknown proficiency', () => {
+  const vacancy = { ...job, skills: [...job.skills] };
+  const initial = scoreVacancy(vacancy, profile);
+  expect(initial.matchDetails.criteria).toMatchObject({
+    work: { points: 10 },
+    english: { points: 10 },
+    skills: { points: 0 },
+  });
+  const edited = profileSchema.parse({
+    ...profile,
+    tracks: [
+      { role: 'FRONTEND', skills: [{ name: 'TypeScript', level: 'advanced' }] },
+    ],
+  });
+  expect(scoreVacancy(vacancy, edited).matchScore - initial.matchScore).toBe(
+    40,
+  );
+  const ungraded = {
+    ...profile,
+    sharedSkills: ['TS'],
+    workFormats: ['OFFICE'] as ['OFFICE'],
+  };
+  expect(scoreVacancy(vacancy, ungraded).matchDetails.criteria).toMatchObject({
+    work: { points: 0 },
+    skills: { points: 20 },
+  });
+  expect(
+    scoreVacancy({ ...vacancy, description: '', englishLevel: 'B2' }, profile)
+      .matchDetails.criteria,
+  ).toMatchObject({ english: { points: 0 }, skills: { points: 40 } });
+  expect(() =>
+    profileSchema.parse({
+      ...profile,
+      sharedSkills: [{ name: 'React', level: 'typo' }],
+    }),
+  ).toThrow();
+});
+
+it('keeps an unknown office arrangement open when both format and mobility are specified', () => {
+  const result = scoreVacancy(
+    { ...job, skills: [], location: 'Relocation', workFormat: 'UNKNOWN' },
+    { ...profile, workFormats: ['OFFICE'] },
+  );
+  expect(result.matchDetails.criteria.work.assessed).toBe(false);
+  expect(result.matchDetails.locationReason).toBe('relocation');
+});

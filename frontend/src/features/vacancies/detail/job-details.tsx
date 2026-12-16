@@ -1,0 +1,76 @@
+import Link from "next/link";
+import { Maximize2, ArrowUpRight } from "lucide-react";
+import { primary, iconButton } from "../../../components/styles";
+import { CompanyMark } from "../company-mark";
+import { SkillTags } from "../skill-tags";
+import { date, display } from "../format";
+import type { Job } from "../types";
+import { Facts } from "./facts";
+import { Breakdown } from "./breakdown";
+
+/** Share the server-rendered detail body between the preview and bookmarkable page. */
+export function JobDetails({
+  job,
+  standalone = false,
+}: {
+  job: Job;
+  standalone?: boolean;
+}) {
+  const Title = standalone ? "h1" : "h2";
+  const { matchDetails, matchScore } = job;
+  const scored = matchDetails?.criteria && matchScore !== null;
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="size-11 text-xl">
+          <CompanyMark company={job.company} />
+        </div>
+        <div className="min-w-0 flex-[1_1_10rem]">
+          <b className="text-base font-semibold">{job.company}</b>
+          <span className="mt-0.5 block text-[.8rem] text-muted">
+            {display(job.source.name)} ·{" "}
+            {job.publishedAt ? "Published" : "First seen"} {date(job)}
+          </span>
+        </div>
+        <div className="flex basis-full items-center gap-2 @min-[28rem]:ml-auto @min-[28rem]:basis-auto">
+          {!standalone && (
+            <Link
+              className={iconButton + " border border-edge bg-control"}
+              href={"/jobs/" + job.id}
+              title="Open vacancy page"
+              aria-label="Open vacancy page"
+              target="_blank"
+              rel="noopener"
+              prefetch={false}
+            >
+              <Maximize2 />
+            </Link>
+          )}
+          <a
+            className={primary + " grow"}
+            href={job.url}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Original listing <ArrowUpRight />
+          </a>
+        </div>
+      </div>
+      <Title className="mt-6 mb-4 text-[clamp(1.55rem,4.3cqw,2.2rem)] tracking-[-.04em]">
+        {job.title}
+      </Title>
+      <Facts job={job} />
+      {scored && <Breakdown match={matchDetails} score={matchScore} />}
+      {(!scored || standalone) && job.skills.length > 0 && (
+        <section>
+          <h3 className="mt-6 mb-3">Listed skills</h3>
+          <SkillTags skills={job.skills} />
+        </section>
+      )}
+      <h3 className="mt-6 mb-3">Job description</h3>
+      <div className="max-w-[80ch] text-base leading-[1.8] whitespace-pre-wrap text-[#d0ccd7]">
+        {job.description}
+      </div>
+    </>
+  );
+}

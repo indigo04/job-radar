@@ -1,0 +1,177 @@
+# JobRadar API
+
+JobRadar's NestJS backend owns the PostgreSQL vacancy store, scraper leases and candidate matching.
+
+## API documentation
+
+The backend uses `@nestjs/swagger` to serve [Swagger UI](http://localhost:4000/api/docs) and [OpenAPI 3.0.3 JSON](http://localhost:4000/api/docs/openapi.json). Nest generates the document from the active controllers and the contracts in `src/openapi/`. Request shapes and filter constraints come from the Zod schemas. The UI serves local assets, disables external validation and does not persist bearer credentials.
+
+The documentation endpoints are public when enabled. With `SWAGGER_ENABLED` unset, they are available when `NODE_ENV` is unset or equals `development`. Set `SWAGGER_ENABLED=false` on public servers. Only use `true` in a trusted environment. The local Compose stack uses `true` by default and binds to loopback. The existing application guards still apply to every request.
+
+| Section | Access and behavior |
+| --- | --- |
+| Service | `GET /api/v1` returns a greeting without a database query. |
+| Authentication | Start Google sign-in in the browser. Redirects rotate the HTTP-only flow and session cookies. Logout requires a trusted Origin. |
+| Vacancies | A valid owner cookie or the dedicated read bearer key grants access. An explicit bearer header takes precedence. |
+| Matching profile | Owner cookie required. PUT requires a trusted Origin and the version from the latest GET. |
+| Scraper | Use the ingestion bearer key for health, source discovery and all three lease operations. The lease token belongs in the request body. |
+
+From `backend/`, run `npm run build` then `npm run validate:openapi`. This validates the schema and local references, compares method and path pairs with the compiled Express router, and checks operation IDs, summaries, security, bodies and responses. The validator uses a stand-in for Prisma. Test HTTP delivery with `npm run test:cov`.
+
+## Hosted deployment
+
+Use the [Render and Neon setup](../deploy/README.md) and [Blueprint](../render.yaml). After building, `npm run check:production` validates exported settings without connecting to external services. `npm run start:hosted` runs that check, deploys Prisma migrations with the direct URL, seeds source metadata and starts the compiled API on Render's port. Only use this command with the intended production database. Keep production settings out of the local validation environment. Optimized local Compose images explicitly set `JOBRADAR_DEPLOYMENT=local`.
+
+## Vacancy matching
+
+Set `MATCHING_PROFILE_PATH` in the backend environment to a JSON profile. Relative paths resolve from the backend directory. Leaving both profile settings empty enables collection without scoring. An explicitly configured missing or invalid file fails startup. Start from [the example](matching-profile.example.json) and keep your own settings in the Git-ignored `matching-profile.local.json`.
+
+Each track requires a unique `role` (FRONTEND, FULLSTACK, BLOCKCHAIN or BACKEND) and a list of skills. Put common skills and development tools in `sharedSkills`. Track-specific `experienceMonths` and `seniority`, and profile-wide `english` (A1–C2) and `workFormats` (REMOTE, HYBRID, OFFICE) are optional. Omit unconfirmed information. Skills can be names or entries such as `{"name":"React","level":"advanced"}`. Supported levels in ascending order are `basic`, `intermediate`, `advanced` and `expert`. Track entries override shared skills with the same canonical name. Use the profile editor to change skills and rescore in one step. An explicit level directly before a skill in the vacancy (for example, “advanced React”) is compared with your level. An ungraded skill receives half credit for that comparison. Skills advertised without a level are matched by name.
+
+Set `locationPolicy` to `REMOTE_OR_RELOCATION` to consider remote work or an advertised move. Office and hybrid roles with ambiguous relocation terms stay open for review. Remote roles with recognized regional restrictions also need review. The policy does not require employer-funded relocation. Omit `workFormats` to accept any arrangement subject to that location policy. Workload and contract type are unrestricted.
+
+| Criterion | Points | Evidence |
+| --- | ---: | --- |
+| Skills | 40 | Fraction of advertised skills matched using aliases. Required, unclassified and preferred skills have relative weights of 3, 2 and 1. The scorer also recognizes ChatGPT and Codex in the title and description. When these tools are the only skills identified, the technology criterion stays unassessed. |
+| Experience | 20 | Compare required years with track months, and explicit career levels with title ranges or the provider's normalized seniority. Conflicting comparisons remain unassessed. |
+| Direction | 15 | Engineering direction in the title, falling back to the normalized category. |
+| Work format | 10 | Any acceptable arrangement in the normalized format or location. The optional location policy adds an eligibility reason to the stored assessment. |
+| English | 10 | CEFR minimum, or full credit for an explicit absence of a requirement. |
+| Salary | 5 | Unassessed while the stored vacancy lacks a pay period. |
+
+Each unassessed criterion receives half its points. The highest-scoring track determines the rounded integer `matchScore`. On an exact tie the first configured track wins. `matchDetails` records the criteria, matched and missing skill tags, work arrangements and per-track scores. Scores are ranking aids. Display filtering is independent of the notification threshold.
+
+Ingestion writes scores in the same transaction as the job and its skills. After manually editing the profile file, restart the backend and run `npm run build` followed by `npm run match:rescore` from this directory. Rescoring takes the same per-source lock as ingestion, works in batches of 100, and preserves observation dates. To exercise changed criteria on all 575 offline fixtures, prepare the test database with `npm run validate:lease-acquisition`, then run `npm run validate:matching`.
+
+## Owner notifications
+
+Run the Prisma generation and migration commands from the [local setup](../README.md#run-locally) and configure a matching profile. Add the following settings in `backend/.env`. Delivery defaults to off. Supply all fields for each channel you want, leaving the other channel blank. Restart the HTTP backend after changing settings.
+
+```dotenv
+FRONTEND_URL=http://localhost:3000
+NOTIFICATIONS_ENABLED=true
+NOTIFICATION_MIN_SCORE=50
+NOTIFICATION_EMAIL=owner@example.org
+RESEND_FROM=alerts@example.org
+RESEND_API_KEY=<sending-key>
+TELEGRAM_CHAT_ID=<positive-private-chat-id>
+TELEGRAM_BOT_TOKEN=<bot-token>
+```
+
+For email, use a verified sender address and an API key authorized to send through [Resend](https://resend.com/docs/api-reference/emails/send-email). For Telegram, create a bot through BotFather, start a private chat with it and copy the positive `message.chat.id` from the bot's [updates](https://core.telegram.org/bots/api#getupdates). Both recipient addresses come exclusively from server settings.
+
+A new active vacancy qualifies when its score reaches the configured inclusive minimum (0–100) and the best track matches the direction or a specific skill. Git, GitHub, CI/CD, ChatGPT and Codex alone are insufficient. An explicit zero for work compatibility suppresses the alert. Missing evidence about location stays open for review. Each message includes the score, employer, vacancy title, source, work format, available location, a private JobRadar link and the original URL. Set `FRONTEND_URL` to the HTTP(S) origin of the UI. Its default is `http://localhost:3000`. For access from other devices use a reachable origin and configure the corresponding OAuth deployment. Telegram keeps only the original URL if the message exceeds 4096 characters. Existing queued snapshots retain their original links.
+
+The ingestion transaction saves the message snapshot alongside the vacancy. Only first observations enqueue alerts. The existing unique vacancy and recipient constraint prevents duplicate inserts. Identity follows source and external ID, so the same opening listed on two different sites can produce two alerts. Turning delivery on later leaves existing jobs out of the queue.
+
+The HTTP backend checks for committed messages every 1.5 seconds, claims at most one row per channel and rechecks eligibility before sending. It processes only the current configured destinations. `SENT` means the provider acknowledged the request. A failure on one channel leaves the other channel independent. The worker uses a ten-second request timeout, a one-minute claim deadline and at most three attempts. Rate limits use delays of at least 30 and 60 seconds, extended by provider retry hints. Resend retries reuse the same message ID as an idempotency key within a conservative 23-hour window from creation. Ambiguous Telegram results and abandoned Telegram claims are marked `FAILED` for manual review because the provider may already have delivered the message.
+
+Inspect recent deliveries in PostgreSQL without displaying tokens or recipient addresses.
+
+```sql
+SELECT "jobId", channel, status, attempts, "sentAt", "errorMessage"
+FROM notifications ORDER BY "createdAt" DESC LIMIT 20;
+```
+
+After building and running `npm run validate:lease-acquisition`, use `npm run validate:notifications` to verify rollback, repeat imports, concurrent claims and independent channel retries. The validator intercepts all delivery requests in its own process.
+
+## Google owner sign-in
+
+Create a **Web application** OAuth client and register the exact callback URL below. Add the following settings to `backend/.env` and keep the secret on the backend. Set the subject to the stable `sub` value in the owner's verified Google identity. Use the identifier from the owner's OpenID Connect identity, which is distinct from the email and OAuth client ID. [Google OpenID Connect setup](https://developers.google.com/identity/openid-connect/openid-connect)
+
+```dotenv
+GOOGLE_CLIENT_ID=<web-client-id>
+GOOGLE_CLIENT_SECRET=<web-client-secret>
+GOOGLE_REDIRECT_URI=http://localhost:4000/api/v1/auth/google/callback
+GOOGLE_OWNER_SUB=<owner-google-subject>
+FRONTEND_URL=http://localhost:3000
+```
+
+To retrieve your own subject, authorize the `openid email` scopes with the intended account in [Google OAuth Playground](https://developers.google.com/oauthplayground/), exchange the code and request `GET https://openidconnect.googleapis.com/v1/userinfo`. Copy only the returned `sub` into `GOOGLE_OWNER_SUB`.
+
+From `backend/`, run `npx --no-install prisma generate --config prisma7.config.ts` and `npx --no-install prisma migrate deploy --config prisma7.config.ts`, then restart the backend. Use HTTPS outside localhost and serve both apps on the same site for browser cookies. Missing OAuth settings produce 503 on sign-in.
+
+| Route | Behavior |
+| --- | --- |
+| `GET /api/v1/auth/google` | Creates a single-use ten-minute attempt and redirects to Google with state, a nonce and a PKCE challenge. Optional `jobId` must be a UUID. Invalid IDs return 400. |
+| `GET /api/v1/auth/google/callback` | Validates the response and the configured subject, creates a 12-hour HTTP-only session and redirects to `/jobs/<id>` for a vacancy sign-in or `/account` otherwise. The destination is bound to the original verifier and always uses the configured frontend origin. |
+| `GET /api/v1/auth/me` | Returns the owner's name and email for a valid session. |
+| `POST /api/v1/auth/logout` | Accepts the configured frontend or API origin, revokes the session, clears the cookie and redirects home. |
+
+Google access and refresh tokens are discarded. PostgreSQL stores digests of opaque session identifiers. Run `npm run validate:owner-auth` after `npm run build` and `npm run validate:lease-acquisition` to test the flow using a local signing key and the isolated PostgreSQL fixture. The validator exercises concurrent callbacks, invalid claims, access to both vacancy routes and session revocation.
+
+## Owner profile API
+
+The dashboard uses a Google owner session for both routes. A vacancy read key cannot authorize profile access. Responses use `Cache-Control: private, no-store`.
+
+| Route | Contract |
+| --- | --- |
+| `GET /api/v1/profile` | Returns the validated `profile` plus its opaque 64-character `version`. Returns 404 when matching is disabled. |
+| `PUT /api/v1/profile` | Send the full JSON object from GET with edits inside `profile` and the original `version`. Requires the configured frontend or API origin. Returns the saved snapshot with the resulting version and a `rescored` flag. |
+
+Invalid input returns 400, missing sessions return 401 and untrusted origins return 403. A stale version, concurrent save or read-only profile returns 409. Reload the profile and review your edits before retrying. In file mode, only a path ending in `.local.json` permits edits. Use `matching-profile.local.json` to keep the file out of Git. The backend needs permission to create a temporary file and rename it in the same directory.
+
+In local mode, a single backend process replaces the file atomically. Keep the directory on persistent writable storage.
+
+With `MATCHING_PROFILE_JSON` set, the backend validates the private bootstrap profile and inserts it into PostgreSQL only when the owner row is missing. This mode takes precedence over file storage. Updates compare the version in the database and generate a new random version on every save. Scoring reads the latest profile inside the source transaction.
+
+Both modes save before rescoring existing vacancies. If `rescored` is false, the profile is saved and some scores may be stale. Save again with the returned version to finish rescoring. This operation does not enqueue alerts.
+
+After preparing the isolated test database, `npm run validate:owner-auth` checks profile access, origin checks, version conflicts and rescoring against a temporary copy of the example.
+
+## Vacancy read API
+
+Browser requests use the owner session cookie. Server clients can send `Authorization: Bearer <JOBS_READ_API_KEY>` on both routes. Generate a separate read credential with `openssl rand -hex 32` and put it in the backend environment. An explicit Authorization header selects key authentication. Invalid keys return 401 even if the client has a session cookie. Keep the key out of browser code.
+
+| Route | Response |
+| --- | --- |
+| `GET /api/v1/jobs` | Active vacancies in `items` with alphabetically ordered skill names in `skills` objects, filtered `total`, `page`, `pageSize` and `hasNext`. The count and items use the same database snapshot. |
+| `GET /api/v1/jobs/:id` | One active vacancy with its original URL, full description, skills, experience, English requirement and stored match details. |
+
+Search with `q` (literal case-insensitive text in title, company, description or skill). Filter by `source`, `category`, `seniority`, `workFormat` (stored enum names) or `minScore` (0–100). Sort by `score` (default) or `newest`. Missing scores and publication dates sort last on their respective keys. Ties use first observation date and ID. Page numbering starts at 1 and page size defaults to 25, with a maximum of 100. Invalid queries or malformed IDs return 400. Unknown and inactive IDs return 404. Unscored active vacancies appear unless a minimum score is specified. After preparing the isolated test database, use `npm run validate:jobs-api` to verify the HTTP contract against PostgreSQL.
+
+## Project setup
+
+Follow the [root setup](../README.md#run-locally) to install packages, create the development environment, generate Prisma Client and apply the database migrations. Run the commands below from `backend/`.
+
+## Compile and run the project
+
+```bash
+# development
+npm run start
+
+# watch mode
+npm run start:dev
+
+# compiled server after migration and seed
+npm run start:prod
+```
+
+## Run tests
+
+```bash
+# unit tests
+npm run test
+
+# e2e tests
+npm run test:e2e
+
+# test coverage
+npm run test:cov
+```
+
+## Docker
+
+The [local stack](../README.md#run-in-docker) builds two targets from this directory. The migration job runs Prisma migrate deploy and seeds the source registry. The runtime starts the compiled API under the unprivileged Node user. The API health check reads the source registry so it also verifies database access and scraper authentication.
+
+Use one backend replica with a writable volume mounted at `/app/profile`. A new volume starts with `matching-profile.local.json` copied from the example. Mount the directory so saves can replace the file atomically. The stack disables outbound notifications.
+
+## Observability
+
+The HTTP entry point can enable [NestJS Observe](../README.md#optional-telemetry) under `jobradar-backend`. Set `OBSERVE_ENABLED=true` with the backend's `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in `backend/.env`. In Compose, use `BACKEND_OBSERVE_ENABLED`, `BACKEND_OBSERVE_APP_KEY` and `BACKEND_OBSERVE_APP_SECRET` in `.env.stack`.
+
+The runtime reports process metrics and traces for the API root, vacancy reads and internal ingestion routes. It skips authentication, the owner profile, unknown paths and Compose source probes. It masks query strings and resource identifiers in traced URLs. Request capture, log forwarding, source context and outgoing instrumentation are disabled. Treat exception messages as potentially visible to the collector. Keep credentials, profile data and raw payloads out of errors.
+
+After a source completion commits, the backend counts `scrape_sources` by source and terminal status, observes `scrape_duration_ms` and increments `scrape_normalized`, `scrape_rejected` and `scrape_created`. Replayed completions and rolled-back transactions do not increment these metrics. An SDK failure leaves the committed receipt unchanged. The counters represent individual provider results, so a two-provider collection can produce two observations.
+
+The runtime wrapper registers Observe before AppModule and passes its matching instrument to NestFactory. Direct AppModule imports for validators and maintenance commands stay independent of telemetry.

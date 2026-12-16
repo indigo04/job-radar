@@ -1,0 +1,33 @@
+{
+  "name": "job-radar",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "dev": "concurrently -n FRONTEND,BACKEND -c cyan,magenta \"npm run dev:frontend\" \"npm run dev:backend\"",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "dev:backend": "npm --prefix backend run start:dev",
+    "dev:scraper": "npm --prefix scraper run start:dev",
+    "build": "npm run build:frontend && npm run build:backend && npm run build:scraper",
+    "build:frontend": "npm --prefix frontend run build",
+    "build:backend": "npm --prefix backend run build",
+    "build:scraper": "npm --prefix scraper run build",
+    "install:all": "npm ci && npm --prefix frontend ci && npm --prefix backend ci && npm --prefix scraper ci",
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose stop postgres",
+    "db:logs": "docker compose logs -f postgres",
+    "stack:build": "docker compose --env-file .env.stack -f compose.stack.yml --profile tools build",
+    "stack:up": "docker compose --env-file .env.stack -f compose.stack.yml up -d --build --wait",
+    "stack:down": "docker compose --env-file .env.stack -f compose.stack.yml down",
+    "stack:plan": "docker compose --env-file .env.stack -f compose.stack.yml run --build --rm --no-deps scraper plan",
+    "test:containers": "node --test test/containers.test.mjs",
+    "test:observe": "node --test test/observe.test.mjs",
+    "test:hosting": "node --test test/hosting.test.mjs"
+  },
+  "private": true,
+  "keywords": [],
+  "type": "commonjs",
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}

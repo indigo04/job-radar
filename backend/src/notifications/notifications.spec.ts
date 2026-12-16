@@ -1,0 +1,381 @@
+import { Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Prisma } from '../generated/prisma/client.js';
+import type { PrismaService } from '../prisma/prisma.service.js';
+import {
+  hasMatchEvidence,
+  NotificationQueue,
+  type Destination,
+} from './notification-queue.js';
+import { NotificationWorker } from './notification-worker.js';
+import { deliver } from './delivery.js';
+
+const mail = {
+  NOTIFICATION_EMAIL: 'owner@example.org',
+  RESEND_FROM: 'alerts@example.org',
+  RESEND_API_KEY: 'private',
+};
+const telegram = {
+  TELEGRAM_CHAT_ID: '123456',
+  TELEGRAM_BOT_TOKEN: '123:secret',
+};
+const enabled = {
+  NOTIFICATIONS_ENABLED: 'true',
+  MATCHING_PROFILE_PATH: 'example.json',
+};
+const emailTarget: Destination = {
+  channel: 'EMAIL',
+  recipient: mail.NOTIFICATION_EMAIL,
+  from: mail.RESEND_FROM,
+  key: mail.RESEND_API_KEY,
+};
+const chatTarget: Destination = {
+  channel: 'TELEGRAM',
+  recipient: telegram.TELEGRAM_CHAT_ID,
+  token: telegram.TELEGRAM_BOT_TOKEN,
+};
+const letter = {
+  id: 'job-id',
+  subject: 'JobRadar',
+  body: 'New vacancy\nhttps://example.org',
+};
+const evidence = {
+  criteria: { role: { assessed: false, points: 7.5 }, work: { points: 5 } },
+  skills: [
+    { skill: 'typescript', matched: true },
+    { skill: 'angular', matched: false },
+  ],
+};
+const http = vi.fn<typeof fetch>();
+
+function queue(values: Record<string, string>) {
+  const config = { get: (key: string) => values[key] } as ConfigService;
+  return new NotificationQueue(config);
+}
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', http);
+  vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
+  vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  http.mockReset();
+});
+
+describe('owner notification settings and ingestion', () => {
+  it.each([
+    { NOTIFICATIONS_ENABLED: 'yes' },
+    { ...enabled, ...mail, FRONTEND_URL: 'javascript:bad' },
+    { ...enabled, NOTIFICATION_MIN_SCORE: '101' },
+    { ...enabled, MATCHING_PROFILE_PATH: '' },
+    enabled,
+    { ...enabled, RESEND_FROM: mail.RESEND_FROM },
+    { ...enabled, RESEND_API_KEY: 'secret' },
+    { ...enabled, NOTIFICATION_EMAIL: mail.NOTIFICATION_EMAIL },
+    { ...enabled, ...mail, RESEND_API_KEY: '' },
+    { ...enabled, ...mail, NOTIFICATION_EMAIL: 'invalid' },
+    { ...enabled, ...mail, RESEND_FROM: 'invalid' },
+    { ...enabled, TELEGRAM_CHAT_ID: '123' },
+    { ...enabled, TELEGRAM_BOT_TOKEN: '123:secret' },
+    { ...enabled, ...telegram, TELEGRAM_CHAT_ID: '-123' },
+    { ...enabled, ...telegram, TELEGRAM_BOT_TOKEN: 'invalid' },
+  ])('rejects invalid configuration %#', (input) => {
+    expect(() => queue(input)).toThrow();
+  });
+
+  it('avoids unnecessary queries and inserts and prepares immutable snapshots for both destinations', async () => {
+    const source = { id: 'source', name: 'DOU' };
+    const job = {
+      id: 'job',
+      title: 'Frontend\r\nDeveloper',
+      company: 'A',
+      matchScore: 80,
+      matchDetails: evidence,
+      location: null,
+      workFormat: 'REMOTE',
+      url: 'https://example.org',
+    };
+    const findMany = vi
+      .fn()
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([job]);
+    const createMany = vi.fn();
+    const tx = {
+      job: { findMany },
+      notification: { createMany },
+    } as unknown as Prisma.TransactionClient;
+    const active = queue({
+      ...enabled,
+      ...mail,
+      ...telegram,
+      FRONTEND_URL: 'https://radar.example/',
+      NOTIFICATION_MIN_SCORE: '80',
+    });
+    await queue({}).enqueue(tx, source, ['id']);
+    await active.enqueue(tx, source, []);
+    expect(findMany).not.toHaveBeenCalled();
+    await active.enqueue(tx, source, ['id']);
+    expect(createMany).not.toHaveBeenCalled();
+    await active.enqueue(tx, source, ['id']);
+    expect(findMany.mock.calls[1][0].where).toEqual({
+      sourceId: 'source',
+      externalId: { in: ['id'] },
+      isActive: true,
+      matchScore: { gte: 80 },
+    });
+    const snapshot = {
+      jobId: 'job',
+      subject: '[JobRadar] Frontend Developer — A',
+      body: 'Frontend\r\nDeveloper — A\nDOU · 80/100\nREMOTE\nJobRadar: https://radar.example/jobs/job\nhttps://example.org',
+    };
+    expect(createMany).toHaveBeenCalledWith({
+      skipDuplicates: true,
+      data: [
+        { ...snapshot, channel: 'EMAIL', recipient: mail.NOTIFICATION_EMAIL },
+        {
+          ...snapshot,
+          channel: 'TELEGRAM',
+          recipient: telegram.TELEGRAM_CHAT_ID,
+        },
+      ],
+    });
+    expect(http).not.toHaveBeenCalled();
+  });
+});
+
+describe('notification provider contracts', () => {
+  it('uses a stable email idempotency key, plain text, and exactly one recipient', async () => {
+    http.mockResolvedValueOnce(Response.json({ id: 'receipt' }));
+    expect(await deliver(emailTarget, letter)).toEqual({ kind: 'sent' });
+    const [url, options] = http.mock.calls[0];
+    expect(url).toBe('https://api.resend.com/emails');
+    expect(options).toMatchObject({
+      method: 'POST',
+      redirect: 'error',
+      headers: {
+        Authorization: 'Bearer private',
+        'Idempotency-Key': 'jobradar/job-id',
+      },
+    });
+    expect(JSON.parse(options?.body as string)).toEqual({
+      from: mail.RESEND_FROM,
+      to: [mail.NOTIFICATION_EMAIL],
+      subject: letter.subject,
+      text: letter.body,
+    });
+  });
+  it('sends plain Telegram text and retains a long URL without cutting it', async () => {
+    const link = 'https://example.org/' + 'a'.repeat(4076);
+    for (const body of [letter.body, 'Title\n' + link]) {
+      http.mockResolvedValueOnce(
+        Response.json({ ok: true, result: { message_id: 42 } }),
+      );
+      expect(await deliver(chatTarget, { ...letter, body })).toEqual({
+        kind: 'sent',
+      });
+    }
+    const [url, opts] = http.mock.calls[0];
+    expect(url).toBe('https://api.telegram.org/bot123:secret/sendMessage');
+    expect(JSON.parse(opts?.body as string)).toEqual({
+      chat_id: telegram.TELEGRAM_CHAT_ID,
+      text: letter.body,
+      link_preview_options: { is_disabled: true },
+    });
+    expect(JSON.parse(http.mock.calls[1][1]?.body as string).text).toBe(link);
+  });
+  it('classifies rate limits, unconfirmed deliveries and permanent failures without exposing credentials', async () => {
+    expect(await deliver(emailTarget, { ...letter, body: null })).toMatchObject(
+      { kind: 'failed' },
+    );
+    expect(http).not.toHaveBeenCalled();
+    http
+      .mockResolvedValueOnce(
+        new Response('busy', { status: 429, headers: { 'Retry-After': '45' } }),
+      )
+      .mockResolvedValueOnce(Response.json({}, { status: 429 }))
+      .mockResolvedValueOnce(Response.json({}, { status: 408 }))
+      .mockResolvedValueOnce(Response.json({}, { status: 500 }))
+      .mockResolvedValueOnce(
+        Response.json({ error: 'private' }, { status: 403 }),
+      )
+      .mockResolvedValueOnce(Response.json({ ok: false }))
+      .mockRejectedValueOnce(new Error(telegram.TELEGRAM_BOT_TOKEN));
+    expect(await deliver(emailTarget, letter)).toMatchObject({
+      kind: 'retry',
+      delay: 45000,
+    });
+    expect(await deliver(emailTarget, letter)).toMatchObject({
+      kind: 'retry',
+      delay: 0,
+    });
+    expect(await deliver(emailTarget, letter)).toMatchObject({ kind: 'retry' });
+    expect(await deliver(chatTarget, letter)).toMatchObject({
+      kind: 'uncertain',
+    });
+    expect(await deliver(emailTarget, letter)).toEqual({
+      kind: 'failed',
+      reason: 'Provider rejected request (HTTP 403)',
+    });
+    for (let i = 0; i < 2; i++)
+      expect(await deliver(chatTarget, letter)).toEqual({
+        kind: 'uncertain',
+        reason: 'Delivery unconfirmed',
+      });
+  });
+});
+
+function worker(settings: Record<string, string> = mail) {
+  const table = {
+    findFirst: vi.fn(),
+    updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+  };
+  const prisma = { notification: table } as unknown as PrismaService;
+  const service = new NotificationWorker(
+    prisma,
+    queue({ ...enabled, ...settings, NOTIFICATION_MIN_SCORE: '70' }),
+  );
+  const row = {
+    ...letter,
+    attempts: 0,
+    status: 'PENDING',
+    availableAt: new Date(),
+    createdAt: new Date(),
+    job: { isActive: true, matchScore: 70, matchDetails: evidence },
+  };
+  return { service, row, ...table };
+}
+
+describe('committed notification delivery', () => {
+  it('schedules one poll at a time, drains in-flight work on shutdown and stays idle while disabled', async () => {
+    vi.useFakeTimers();
+    worker({ NOTIFICATIONS_ENABLED: 'false' }).service.start();
+    expect(vi.getTimerCount()).toBe(0);
+    const { service, findFirst } = worker();
+    let release!: (value: null) => void;
+    const pending = new Promise<null>((resolve) => {
+      release = resolve;
+    });
+    findFirst.mockReturnValueOnce(pending);
+    service.start();
+    service.start();
+    await vi.advanceTimersByTimeAsync(4500);
+    expect(findFirst).toHaveBeenCalledOnce();
+    const shutdown = service.onModuleDestroy();
+    release(null);
+    await shutdown;
+    expect(vi.getTimerCount()).toBe(0);
+  });
+  it('skips a lost claim, tolerates a database error, and then persists a confirmed email', async () => {
+    const { service, findFirst, updateMany, row } = worker();
+    findFirst.mockRejectedValueOnce(new Error('db')).mockResolvedValue(row);
+    updateMany.mockResolvedValueOnce({ count: 0 });
+    await service.poll();
+    expect(vi.spyOn(Logger.prototype, 'error')).toHaveBeenCalledWith(
+      'EMAIL notification queue operation failed',
+    );
+    await service.poll();
+    expect(http).not.toHaveBeenCalled();
+    http.mockResolvedValueOnce(Response.json({ id: 'receipt' }));
+    await service.poll();
+    expect(updateMany.mock.calls[1][0]).toMatchObject({
+      where: { id: row.id, attempts: 0, status: 'PENDING' },
+      data: { status: 'PROCESSING', attempts: 1 },
+    });
+    expect(updateMany.mock.calls[2][0]).toEqual({
+      where: { id: row.id, status: 'PROCESSING', attempts: 1 },
+      data: { status: 'SENT', sentAt: expect.any(Date), errorMessage: null },
+    });
+  });
+  it.each([
+    { job: { isActive: false, matchScore: 90 } },
+    { job: { isActive: true, matchScore: 69 } },
+    { job: { isActive: true, matchScore: null } },
+    { attempts: 3 },
+    { attempts: 1, createdAt: new Date(0) },
+  ])('stops unsafe or ineligible email delivery %#', async (changes) => {
+    const { service, findFirst, updateMany, row } = worker();
+    findFirst.mockResolvedValue({ ...row, ...changes });
+    await service.poll();
+    expect(updateMany.mock.calls[0][0].data.status).toBe('FAILED');
+    expect(http).not.toHaveBeenCalled();
+  });
+  it('never replays an abandoned Telegram request, honors retry_after and caps attempts', async () => {
+    vi.useFakeTimers();
+    const { service, findFirst, updateMany, row } = worker(telegram);
+    findFirst
+      .mockResolvedValueOnce({ ...row, status: 'PROCESSING', attempts: 1 })
+      .mockResolvedValueOnce(row)
+      .mockResolvedValueOnce({ ...row, attempts: 2 });
+    await service.poll();
+    expect(http).not.toHaveBeenCalled();
+    http
+      .mockResolvedValueOnce(
+        Response.json({ parameters: { retry_after: 75 } }, { status: 429 }),
+      )
+      .mockResolvedValueOnce(Response.json({}, { status: 429 }));
+    await service.poll();
+    expect(updateMany.mock.calls[2][0].data).toMatchObject({
+      status: 'PENDING',
+      availableAt: new Date(Date.now() + 75000),
+    });
+    await service.poll();
+    expect(findFirst).toHaveBeenCalledTimes(2);
+    vi.advanceTimersByTime(75000);
+    await service.poll();
+    expect(updateMany.mock.calls[4][0].data.status).toBe('FAILED');
+  });
+  it('records an ambiguous Telegram failure independently while retrying an email with a lost response', async () => {
+    const { service, findFirst, updateMany, row } = worker({
+      ...mail,
+      ...telegram,
+    });
+    findFirst.mockResolvedValue(row);
+    http.mockRejectedValue(new Error('not logged'));
+    await service.poll();
+    expect(http).toHaveBeenCalledTimes(2);
+    expect(
+      updateMany.mock.calls
+        .slice(2)
+        .map(([input]) => input.data.status)
+        .sort((a: string, b: string) => a.localeCompare(b)),
+    ).toEqual(['FAILED', 'PENDING']);
+  });
+});
+
+it('keeps partial stack matches at 50 while rejecting neutral scores, tool-only matches and explicit work conflicts', () => {
+  expect(queue({ ...enabled, ...mail }).minimum).toBe(50);
+  expect(hasMatchEvidence(evidence)).toBe(true);
+  expect(hasMatchEvidence(null)).toBe(false);
+  expect(hasMatchEvidence({ ...evidence, skills: [] })).toBe(false);
+  expect(
+    hasMatchEvidence({
+      ...evidence,
+      skills: [
+        { skill: 'git', matched: true },
+        { skill: 'react', matched: false },
+      ],
+    }),
+  ).toBe(false);
+  expect(
+    hasMatchEvidence({
+      ...evidence,
+      criteria: { ...evidence.criteria, work: { points: 0 } },
+    }),
+  ).toBe(false);
+  expect(
+    hasMatchEvidence({
+      skills: [],
+      criteria: { ...evidence.criteria, role: { assessed: true, points: 15 } },
+    }),
+  ).toBe(true);
+  expect(
+    hasMatchEvidence({
+      skills: [],
+      criteria: { ...evidence.criteria, role: { assessed: true, points: 0 } },
+    }),
+  ).toBe(false);
+});

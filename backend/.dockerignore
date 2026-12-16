@@ -1,0 +1,18 @@
+# Allow only build inputs. Never package local credentials, CVs or generated host files.
+**
+!package.json
+!package-lock.json
+!tsconfig*.json
+!nest-cli.json
+!prisma7.config.ts
+!matching-profile.example.json
+!prisma/
+!prisma/schema.prisma
+!prisma/migrations/
+!prisma/migrations/**
+!src/
+!src/**
+src/generated/
+src/**/*.spec.ts
+**/.env*
+**/*.local.json

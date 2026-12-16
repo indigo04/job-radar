@@ -1,0 +1,10 @@
+# Diagnostics and environment files stay on the host.
+**
+!package.json
+!package-lock.json
+!tsconfig*.json
+!nest-cli.json
+!src/
+!src/**
+src/**/*.spec.ts
+**/.env*

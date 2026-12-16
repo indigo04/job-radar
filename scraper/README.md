@@ -1,0 +1,81 @@
+# JobRadar scraper
+
+The standalone NestJS CLI collects vacancies from Djinni, DOU and Jobico, normalizes them and submits them to the [JobRadar API](../backend/README.md) under a per-source lease.
+
+## MacBook collection for the hosted dashboard
+
+Follow the [deployment guide](../deploy/README.md) and use the [hosted environment template](../deploy/scraper.env.example). From this directory, build with `npm run build` and run `node --env-file=.env.production dist/main.js plan` before switching to `once` or `schedule`. Use the backend's HTTPS Render address and shared ingestion key. Keep the database, Google, Observe and notification credentials on the backend. The longer API timeouts allow for a sleeping instance.
+
+## Project setup
+
+Use `npm ci` from `scraper/` for offline development. For end-to-end collection, follow the [local setup](../README.md#run-locally).
+
+## Run the scraper
+
+Run these commands from `scraper/`. Configure `SCRAPER_ENABLED_SOURCES` in
+`.env` using `.env.example` as a template. The default plan works offline.
+
+```bash
+npm run build
+node dist/main.js plan
+```
+
+For collection, start the backend and set `API_URL` to its versioned root
+(for example `http://localhost:4000/api/v1`). Set `INTERNAL_API_KEY` to the
+same 64-character lowercase hexadecimal key on both sides. Each source must
+have an adapter and be enabled both locally and on the backend.
+
+```bash
+# Collect all locally configured sources or request a subset.
+node dist/main.js once
+node dist/main.js once djinni dou
+
+# Set SCRAPER_SCHEDULER_ENABLED=true before starting the scheduler.
+node dist/main.js schedule
+```
+
+The scheduler waits `SCRAPE_INTERVAL_MINUTES` before each run. The scraper
+acquires a lease per source, renews it during collection and waits for the
+backend to confirm the result. A busy source is skipped. A failed renewal
+prevents submission. The one-shot command exits with code 0 on full success
+and 1 for a partial, failed or skipped run.
+
+Each internal API operation allows up to three attempts with the same validated
+payload. Network errors, timeouts and HTTP 408, 500, 502, 503 and 504 are
+eligible for retry. HTTP 429 requires a valid `Retry-After` header. The two
+backoff delays are 250 and 500 ms plus up to 99 ms of jitter. A longer
+server-requested wait takes precedence up to five seconds. Above that limit the
+operation stops. Authentication, lease conflicts and invalid responses end
+the operation immediately. Each attempt uses the configured request timeout.
+
+Use `npm run validate:pipeline` for an offline run with saved provider data.
+For the local HTTP and PostgreSQL check, build both applications and run
+`npm --prefix ../backend run validate:lease-acquisition` first. Then run
+`npm run validate:backend-api-integration` alone against `jobradar_lease_test`.
+
+## Run tests
+
+```bash
+# unit tests
+npm run test
+
+# e2e tests
+npm run test:e2e
+
+# test coverage
+npm run test:cov
+```
+
+## Docker
+
+The [local stack](../README.md#run-in-docker) runs the CLI on demand. After `npm run stack:up`, use `npm run stack:plan` from the repository root to inspect the plan without collecting vacancies. The scraper shares the backend network namespace to reach the internal API on loopback. It receives only the ingestion key and scraper settings. A separately hosted scraper must use HTTPS for remote API calls.
+
+## HTTP contract
+
+The scraper runs as a CLI and exposes no HTTP routes. Its backend calls are documented under **Scraper** in the [backend Swagger UI](http://localhost:4000/api/docs) and [OpenAPI JSON](http://localhost:4000/api/docs/openapi.json). The CLI reads the source registry, acquires a run, renews it and submits a terminal result. Reuse the request ID and lease token for retries and preserve the exact result on completion replay. The health check is available separately.
+
+After building both apps, run `npm --prefix backend run validate:openapi` and `npm --prefix scraper run validate:backend-api-contract` from the repository root to check the published API and client compatibility.
+
+## Observability
+
+The CLI logs individual attempts, skipped sources and collection totals locally. The [backend](../backend/README.md#observability) reports committed results to NestJS Observe. The scraper has no Observe SDK or credentials. Inspect the CLI logs for errors before submission and when the backend is unreachable.

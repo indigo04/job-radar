@@ -1,0 +1,115 @@
+# Local stack with a separate database. The default docker-compose.yml stays DB-only.
+name: jobradar-stack
+
+x-database-url: &database-url postgresql://jobradar:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/jobradar?schema=public
+x-public-api: &public-api http://localhost:${JOBRADAR_API_PORT:-4000}/api/v1
+x-health: &health
+  interval: 5s
+  timeout: 4s
+  retries: 12
+  start_period: 10s
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: jobradar
+      POSTGRES_USER: jobradar
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      <<: *health
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "jobradar", "-d", "jobradar"]
+
+  migrate:
+    build:
+      context: ./backend
+      target: migrate
+    environment:
+      DATABASE_URL: *database-url
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  backend:
+    build:
+      context: ./backend
+      target: runtime
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${JOBRADAR_API_PORT:-4000}:4000"
+    volumes:
+      - profile:/app/profile
+    environment:
+      DATABASE_URL: *database-url
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Set INTERNAL_API_KEY}
+      JOBS_READ_API_KEY: ${JOBS_READ_API_KEY:?Set JOBS_READ_API_KEY}
+      SCRAPE_LEASE_TTL_SECONDS: "300"
+      SCRAPE_LEASE_HEARTBEAT_SECONDS: "60"
+      SCRAPE_LEASE_MAX_LIFETIME_SECONDS: "1800"
+      JOBRADAR_DEPLOYMENT: local
+      FRONTEND_URL: http://localhost:${JOBRADAR_WEB_PORT:-3000}
+      GOOGLE_REDIRECT_URI: http://localhost:${JOBRADAR_API_PORT:-4000}/api/v1/auth/google/callback
+      GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID:-}"
+      GOOGLE_CLIENT_SECRET: "${GOOGLE_CLIENT_SECRET:-}"
+      GOOGLE_OWNER_SUB: "${GOOGLE_OWNER_SUB:-}"
+      NOTIFICATIONS_ENABLED: "false"
+      SWAGGER_ENABLED: "${SWAGGER_ENABLED:-true}"
+      OBSERVE_ENABLED: "${BACKEND_OBSERVE_ENABLED:-false}"
+      OBSERVE_APP_KEY: "${BACKEND_OBSERVE_APP_KEY:-}"
+      OBSERVE_APP_SECRET: "${BACKEND_OBSERVE_APP_SECRET:-}"
+    healthcheck:
+      <<: *health
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:4000/api/v1/internal/sources',
+          {headers:{'user-agent':'JobRadar-Health',authorization:'Bearer '+process.env.INTERNAL_API_KEY}})
+          .then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        JOBRADAR_API_URL: *public-api
+    environment:
+      JOBRADAR_API_URL: *public-api
+      JOBRADAR_INTERNAL_API_URL: http://backend:4000/api/v1
+    ports:
+      - "127.0.0.1:${JOBRADAR_WEB_PORT:-3000}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      <<: *health
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:3000/')
+          .then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+
+  scraper:
+    profiles: [tools]
+    build: ./scraper
+    # The scraper only permits plaintext HTTP on loopback.
+    network_mode: service:backend
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      API_URL: http://127.0.0.1:4000/api/v1
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Set INTERNAL_API_KEY}
+      SCRAPER_ENABLED_SOURCES: DJINNI,DOU
+      SCRAPER_SCHEDULER_ENABLED: "false"
+      SCRAPE_INTERVAL_MINUTES: "15"
+
+volumes:
+  database:
+  profile:

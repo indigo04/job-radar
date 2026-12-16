@@ -1,0 +1,49 @@
+# Dependencies
+node_modules/
+
+# Build
+dist/
+.next/
+out/
+coverage/
+build/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+
+# TypeScript
+*.tsbuildinfo
+
+# macOS
+.DS_Store
+
+# IDE
+.idea/
+.vscode/
+
+# Scraper debug files
+*-debug.html
+*-debug.xml
+
+# Scraper diagnostics
+/scraper/diagnostics/
+
+# Private local deployment settings and candidate documents
+.vercel/
+*.local.json
+*.pem
+*.key
+*.p12
+*.pfx
+/*.pdf
+
+# Installed editor integrations
+/backend/.agents/
+/backend/.claude/skills/
+/backend/.windsurf/skills/
+/backend/skills-lock.json

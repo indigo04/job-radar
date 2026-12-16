@@ -1,0 +1,76 @@
+# JobRadar frontend
+
+Next.js 16 App Router and React 19 render the owner workspace. Tailwind CSS 4 handles the layout and theme. Lucide provides the icons.
+
+| Route | Rendering and interaction |
+| --- | --- |
+| `/` | Static Google sign-in entry. |
+| `/account` | Server-rendered identity, filters, cards and pagination. The preview streams independently. A small client form handles the mobile tray, selects and search clearing. |
+| `/account/profile` | The server reads the saved profile. The separate editor chunk handles draft skills, proficiency changes and a version-checked save. |
+| `/jobs/[id]` | The server validates the ID and renders the private vacancy directly, without a list request. |
+
+## Vercel
+
+Set the project root to `frontend`. For Production, set `JOBRADAR_API_URL=/api/v1` and `JOBRADAR_INTERNAL_API_URL=https://YOUR-SERVICE.onrender.com/api/v1` at build time and runtime. Rebuild after changing either value. The build validates the Render address and configures four [browser rewrites](src/lib/hosting.ts). Sign-in, callback, logout and profile updates share the Vercel origin. Server reads use the Render address and allow 90 seconds for a cold start. See the [deployment guide](../deploy/README.md) for OAuth and smoke checks.
+
+## Local development
+
+Follow the [project setup](../README.md#run-locally) and [Google client setup](../backend/README.md#google-owner-sign-in). From `frontend/`, run `npm run dev` and open [JobRadar](http://localhost:3000).
+
+- `JOBRADAR_API_URL` defaults to `http://localhost:4000/api/v1`. Set this public address in `.env.local` before building. The browser uses it for Google sign-in, logout and the profile PUT.
+- `JOBRADAR_INTERNAL_API_URL` optionally overrides the base for server reads, including the `/api/v1` prefix. It defaults to the public address. Only use a trusted backend because the server forwards the session cookie.
+- Use the same hostname for both public addresses. Ports may differ. The backend sets a host-only cookie, so mixing `localhost` and `127.0.0.1` or using separate public subdomains prevents Next.js from seeing the session. For deployment, route the API and UI through a shared HTTPS hostname. Keep the Google secrets and service keys in the backend.
+
+## Docker
+
+The [local stack](../README.md#run-in-docker) sets `JOBRADAR_STANDALONE=true` during the image build. The runtime serves the traced Next.js server, public assets and static chunks. The public `JOBRADAR_API_URL` must match at build time and at runtime because the home page is static. Private server requests use `JOBRADAR_INTERNAL_API_URL=http://backend:4000/api/v1` inside Compose. A local build without the standalone flag still supports `next start` and the browser suite.
+
+## Rendering and code splitting
+
+- [Routes](src/app/) compose server views. [Private API reads](src/lib/private-api.ts) verify the owner, forward only the session cookie and use uncached requests. The static build contains no owner data.
+- [Vacancy components](src/features/vacancies/) split filtering, list navigation and detail rendering. The search form receives server-rendered controls. Next.js loads the [editor](src/features/profile/editor.tsx) on its own route. Its navigation link disables prefetching.
+- [Shared layout and feedback](src/components/) provide the workspace shell and loading primitives. Tailwind utilities live with the components. [Global CSS](src/app/globals.css) contains the Tailwind entry, tokens and document defaults.
+- Route skeletons reserve space during loading. Suspense boundaries separate a new result set from its preview. Errors show **Try again** without backend details. Missing pages, inactive vacancies and an absent profile have recovery links. A signed-out visitor gets the sign-in screen.
+
+## Review vacancies
+
+**Vacancies** loads 12 active jobs per page, ranked by score by default. Choose **Newest first** to sort by publication date. Enter text and submit to search titles, companies, descriptions and skills. Combine role, level, work format, source and score filters. Changes restart pagination at page one. The URL stores the applied query, page and selected job. Refreshing or navigating back restores that view while the job remains on the page. **Reset** clears the search, filters and sorting. An empty result has a **Clear filters** action.
+
+Choose a card to read its details. The expand icon **Open vacancy page** opens `/jobs/<uuid>` in a new tab, leaving the original search in place. Bookmark this address or open it from a new email or Telegram alert. After Google sign-in, the backend redirects to the requested vacancy. An invalid link or an inactive vacancy offers a route back to the dashboard. **All vacancies** in the compact preview restores the current list. Dates use Kyiv time and fall back to the first observation when publication time is unknown. Salary bounds retain the source currency. **Original listing** opens a new tab.
+
+**Match breakdown** shows the best matching track and points for each criterion. An asterisk marks insufficient evidence and half credit. Skill tags distinguish missing skills, insufficient proficiency and unknown levels. With no assessment, the detail view shows the vacancy’s skill tags. A score filter hides unscored jobs and leaves notification delivery unchanged.
+
+## Responsive layout
+
+The dark theme pairs neon-red accents with geometric SVG artwork, a radial score display and text labels for match evidence. Breakpoints use the viewport width in CSS pixels at the default browser font size.
+
+| Width | Behaviour |
+| --- | --- |
+| 320–672 | A single-column list, a **Filters** tray and full-width previews. |
+| 673–959 | Two cards per row and a full-width preview on selection. |
+| 960–1248 | Side-by-side panes, with search above the filters. |
+| Above 1248 | A single toolbar row and independent list and detail scrolling. Type and controls scale from 1600 to 3200 pixels and the workspace is limited to 100 rem. |
+
+Details use container queries so the score and actions fit both the preview and standalone page. The skill editor adapts its columns to the space available.
+
+## Edit skills
+
+Configure a [writable local profile](../backend/README.md#owner-profile-api). In [Profile](http://localhost:3000/account/profile), choose **All roles** for shared skills or a specific career track. Enter a name, click **Add skill**, then set a level or keep **Unspecified**. Each track needs at least one skill. The remove button removes a skill from the draft. Other settings, including English, experience and location preferences, are preserved.
+
+Select **Save & rescore** and wait for confirmation before leaving the tab. Reopen **Vacancies** to see updated scores. If a save conflicts, reload the current profile and review the changes. If scoring fails after a successful save, save again to retry. A session expiry prompts you to sign in again. **Sign out** revokes the backend session.
+
+## Checks
+
+Run `npm run lint`, `npx --no-install tsc --noEmit`, `npm run test:cov` and `npm run build`. Vitest checks streamed HTML, private API requests, URL parsing and fallbacks. React Testing Library and jsdom exercise form controls and versioned profile saves.
+
+## Browser tests
+
+Run the following from `frontend/` after installing dependencies.
+
+```sh
+npx playwright install chromium
+npm run build
+npm run test:e2e
+```
+
+With Google Chrome already installed, skip the Chromium installation and run `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`. Add `JOBRADAR_SCREENSHOTS=1` to save previews in the ignored `test-results/` directory. Playwright starts Next.js on `127.0.0.1:3187` and a synthetic API on `127.0.0.1:3188`. Use Node.js 26 for the fixture. No Google account, production backend, database or delivery credentials are required. Tests verify server HTML, session isolation, skeletons, recovery from failed and missing requests, history navigation, and 15 viewport sizes including both tablet orientations, 4K and 5K.

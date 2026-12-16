@@ -1,0 +1,309 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Access level assigned to a signed-in account.
+enum Role {
+  USER
+  ADMIN
+}
+
+/// Stable provider identifier shared with the scraper, including deferred providers.
+enum JobSource {
+  DJINNI
+  DOU
+  WORK_UA
+  ROBOTA_UA
+  JOBICO
+}
+
+/// Primary engineering discipline of a vacancy.
+enum JobCategory {
+  FRONTEND
+  BACKEND
+  FULLSTACK
+  BLOCKCHAIN
+  OTHER
+}
+
+/// Normalized career level, with UNKNOWN for insufficient evidence.
+enum Seniority {
+  TRAINEE
+  JUNIOR
+  STRONG_JUNIOR
+  MIDDLE
+  SENIOR
+  LEAD
+  UNKNOWN
+}
+
+/// Where the employer expects the candidate to work.
+enum WorkFormat {
+  REMOTE
+  HYBRID
+  OFFICE
+  UNKNOWN
+}
+
+/// Primary workload or engagement type advertised by the employer.
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERNSHIP
+  UNKNOWN
+}
+
+/// Distinguish an explicit lack of requirements from a missing language level.
+enum EnglishLevel {
+  NONE
+  A1
+  A2
+  B1
+  B2
+  C1
+  C2
+  UNKNOWN
+}
+
+/// Currency shared by both salary bounds.
+enum Currency {
+  USD
+  EUR
+  UAH
+}
+
+/// Execution lifecycle, including incomplete results and skipped attempts.
+enum ScrapeStatus {
+  RUNNING
+  SUCCESS
+  PARTIAL
+  FAILED
+  SKIPPED
+}
+
+/// Origin of the request that started an execution.
+enum ScrapeTrigger {
+  LOCAL
+  GITHUB_ACTIONS
+  MANUAL
+}
+
+/// Owner-only delivery destinations.
+enum NotificationChannel {
+  EMAIL
+  TELEGRAM
+}
+
+/// Delivery state of a notification for one recipient.
+enum NotificationStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+}
+
+/// Google account identity and application permissions.
+model User {
+  id        String  @id @default(uuid())
+  googleId  String  @unique
+  email     String  @unique
+  name      String?
+  avatarUrl String?
+  role      Role    @default(USER)
+  sessions  OwnerSession[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("users")
+}
+
+/// Short-lived sign-in attempts and revocable owner sessions. Only token digests are stored.
+model OwnerSession {
+  tokenHash String @id
+  state     String?
+  userId    String?
+  user      User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+
+  @@index([expiresAt])
+  @@map("owner_sessions")
+}
+
+/// Provider configuration and the latest attempt and success timestamps.
+model Source {
+  id   String    @id @default(uuid())
+  name JobSource @unique
+
+  baseUrl   String
+  isEnabled Boolean @default(true)
+
+  /// Only a fully successful completion advances this timestamp.
+  lastSuccessAt DateTime?
+  lastAttemptAt DateTime?
+
+  jobs       Job[]
+  scrapeRuns ScrapeRun[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("sources")
+}
+
+/// Current normalized snapshot, uniquely identified by the provider and its external ID.
+model Job {
+  id         String @id @default(uuid())
+  externalId String
+
+  sourceId String
+  source   Source @relation(fields: [sourceId], references: [id])
+
+  title       String
+  company     String
+  companyLogo String?
+  description String  @db.Text
+  url         String
+
+  category       JobCategory    @default(OTHER)
+  seniority      Seniority      @default(UNKNOWN)
+  workFormat     WorkFormat     @default(UNKNOWN)
+  employmentType EmploymentType @default(UNKNOWN)
+  englishLevel   EnglishLevel   @default(UNKNOWN)
+
+  location        String?
+  experienceYears Float?
+
+  salaryMin Decimal?  @db.Decimal(12, 2)
+  salaryMax Decimal?  @db.Decimal(12, 2)
+  currency  Currency?
+
+  skills Skill[]
+
+  /// Best candidate-track score. Vacancies collected without a profile can be scored later.
+  matchScore   Int?
+  matchDetails Json?
+
+  isActive Boolean @default(true)
+
+  publishedAt DateTime?
+  firstSeenAt DateTime  @default(now())
+  lastSeenAt  DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  notifications Notification[]
+
+  @@unique([sourceId, externalId])
+  @@index([category])
+  @@index([seniority])
+  @@index([workFormat])
+  @@index([matchScore])
+  @@index([isActive, publishedAt])
+  @@index([firstSeenAt])
+  @@map("jobs")
+}
+
+/// Shared skill dictionary. Removing a job relation preserves the dictionary entry.
+model Skill {
+  id       String  @id @default(uuid())
+  name     String  @unique
+  category String?
+
+  jobs Job[]
+
+  createdAt DateTime @default(now())
+
+  @@map("skills")
+}
+
+/// Source execution with a time-limited lease and replayable completion result.
+model ScrapeRun {
+  id String @id @default(uuid())
+
+  requestId String @unique @db.Uuid
+
+  sourceId String
+  source   Source @relation(fields: [sourceId], references: [id])
+
+  status  ScrapeStatus  @default(RUNNING)
+  trigger ScrapeTrigger
+
+  /// SHA-256 digest of the owner token. The raw credential stays with the scraper.
+  leaseTokenHash String    @db.VarChar(64)
+  leaseExpiresAt DateTime?
+
+  /// Digest of the canonical result used to distinguish a replay from a conflict.
+  completionHash String? @db.VarChar(64)
+
+  // Scraper execution statistics
+  jobsFetched    Int?
+  jobsNormalized Int  @default(0)
+  jobsRejected   Int  @default(0)
+  jobsDuplicates Int  @default(0)
+
+  // Database persistence statistics
+  jobsFound   Int @default(0)
+  jobsCreated Int @default(0)
+  jobsUpdated Int @default(0)
+  jobsSkipped Int @default(0)
+
+  // Execution diagnostics
+  durationMs   Int?
+  issues       Json?
+  errorMessage String? @db.Text
+
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+
+  @@index([sourceId, startedAt])
+  @@index([status])
+  @@index([status, leaseExpiresAt])
+  @@map("scrape_runs")
+}
+
+/// Delivery record unique to a vacancy and recipient across retries.
+model Notification {
+  id String @id @default(uuid())
+
+  jobId String
+  job   Job    @relation(fields: [jobId], references: [id])
+
+  recipient String
+  subject   String
+
+  channel NotificationChannel @default(EMAIL)
+  /// Immutable message snapshot. Legacy email records have no snapshot.
+  body String? @db.Text
+  /// Next retry time or deadline of the current processing attempt.
+  availableAt DateTime @default(now())
+  status NotificationStatus @default(PENDING)
+
+  attempts     Int     @default(0)
+  errorMessage String? @db.Text
+
+  sentAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@unique([jobId, recipient])
+  @@index([status, createdAt])
+  @@index([channel, status, availableAt])
+  @@map("notifications")
+}
+
+/// One durable candidate profile, independent of the lifetime of a web instance.
+model OwnerProfile {
+  id        String   @id
+  version   String
+  profile   Json
+  updatedAt DateTime @updatedAt
+
+  @@map("owner_profiles")
+}

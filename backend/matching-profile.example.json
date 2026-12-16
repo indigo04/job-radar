@@ -1,0 +1,15 @@
+{
+  "sharedSkills": [
+    "Git"
+  ],
+  "tracks": [
+    {
+      "role": "FRONTEND",
+      "skills": [
+        "TypeScript",
+        "React"
+      ],
+      "experienceMonths": 12
+    }
+  ]
+}

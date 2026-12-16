@@ -1,0 +1,9 @@
+
+# NestJS Observe key pair
+.env
+
+/generated/prisma
+/src/generated/prisma/
+
+# Local candidate profile
+matching-profile.local.json

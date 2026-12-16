@@ -1,0 +1,11 @@
+# Keep build and runtime configuration separate. Only the public API address is a build argument.
+**
+!package.json
+!package-lock.json
+!tsconfig.json
+!next.config.ts
+!public/
+!public/**
+!src/
+!src/**
+**/.env*

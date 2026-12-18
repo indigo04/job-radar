@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { Editor } from "../src/features/profile/editor";
@@ -61,11 +62,9 @@ it("edits shared and role skills, preserves preferences and retries scoring with
   expect(screen.getByText("ChatGPT")).toBeTruthy();
   const profile = {
     english: "B1",
-    sharedSkills: [{ name: "Codex", level: "advanced" }, "ChatGPT"],
-    tracks: [
-      { role: "FRONTEND", skills: [{ name: "Vue", level: "intermediate" }] },
-      snapshot.profile.tracks[1],
-    ],
+    sharedSkills: ["Codex", "ChatGPT"],
+    skillLevels: { Codex: "advanced", Vue: "intermediate" },
+    tracks: [{ role: "FRONTEND", skills: ["Vue"] }, snapshot.profile.tracks[1]],
   };
   request
     .mockResolvedValueOnce(json({ profile, version: "new", rescored: false }))
@@ -79,9 +78,13 @@ it("edits shared and role skills, preserves preferences and retries scoring with
       method: "PUT",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ version: "old", profile }),
+      body: expect.any(String),
     },
   ]);
+  expect(JSON.parse(String(request.mock.calls[0][1]!.body))).toEqual({
+    version: "old",
+    profile,
+  });
   click("Save & rescore");
   await screen.findByText("Profile and scores updated.");
   expect(JSON.parse(String(request.mock.calls.at(-1)![1]!.body)).version).toBe(
@@ -108,4 +111,104 @@ it("keeps the edited profile after conflicts or failed saves and returns to sign
   ).toBe("expert");
   click("Save & rescore");
   await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+});
+
+it("merges legacy levels, keeps memberships separate and saves one level across roles", async () => {
+  const request = vi.fn<typeof fetch>().mockResolvedValue(failed(409));
+  vi.stubGlobal("fetch", request);
+  const initial = {
+    version: "v1",
+    profile: {
+      english: "B1",
+      sharedSkills: ["JavaScript", "TypeScript"],
+      skillLevels: { obsolete: "advanced", js: "intermediate" },
+      tracks: [
+        {
+          role: "FULLSTACK",
+          experienceMonths: 8,
+          skills: ["CSS", "NestJS", "TS"],
+        },
+        {
+          role: "FRONTEND",
+          skills: [{ name: "css", level: "intermediate" }, "React", "CSS"],
+        },
+        { role: "BLOCKCHAIN", skills: ["Solidity", "Node.js"] },
+      ],
+    },
+  };
+  render(<Editor initial={initial} endpoint={api + "/profile"} />);
+  const level = (name: string) =>
+    (screen.getByLabelText(name + " level") as HTMLSelectElement).value;
+  const roleButton = (skill: string, role: string) =>
+    within(screen.getByRole("group", { name: skill + " roles" })).getByRole(
+      "button",
+      { name: role },
+    );
+  expect(screen.getByText("7 skills")).toBeTruthy();
+  expect(screen.getAllByLabelText("CSS level")).toHaveLength(1);
+  expect(level("CSS")).toBe("intermediate");
+  expect(screen.queryByLabelText("TS level")).toBeNull();
+  change("Skills for", "FULLSTACK");
+  expect(level("CSS")).toBe("intermediate");
+  change("CSS level", "expert");
+  change("Skills for", "FRONTEND");
+  expect(level("CSS")).toBe("expert");
+  expect(level("JavaScript")).toBe("intermediate");
+  expect(level("TypeScript")).toBe("");
+  change("TypeScript level", "advanced");
+  change("New skill", "js");
+  click("Add skill");
+  expect(screen.getByText(/already listed/)).toBeTruthy();
+  change("Skills for", "BLOCKCHAIN");
+  expect(screen.queryByLabelText("CSS level")).toBeNull();
+  expect(level("TypeScript")).toBe("advanced");
+  fireEvent.click(roleButton("Node.js", "Full-stack"));
+  click("Remove Node.js");
+  expect(screen.queryByLabelText("Node.js level")).toBeNull();
+  change("Skills for", "FULLSTACK");
+  expect(level("Node.js")).toBe("");
+  change("Skills for", "");
+  fireEvent.click(roleButton("JavaScript", "Blockchain"));
+  expect(
+    roleButton("JavaScript", "Blockchain").getAttribute("aria-pressed"),
+  ).toBe("false");
+  click("Save & rescore");
+  await screen.findByText(/Profile changed/);
+  const saved = JSON.parse(String(request.mock.calls[0][1]!.body));
+  expect(saved.version).toBe("v1");
+  expect(saved.profile.sharedSkills).toEqual(["TypeScript"]);
+  expect(saved.profile.skillLevels).toEqual({
+    JavaScript: "intermediate",
+    TypeScript: "advanced",
+    CSS: "expert",
+  });
+  expect(saved.profile.tracks[0].experienceMonths).toBe(8);
+  for (const role of saved.profile.tracks.slice(0, 2)) {
+    expect(role.skills).toContain("CSS");
+    expect(role.skills).toContain("JavaScript");
+  }
+  expect(saved.profile.tracks[2].skills).toEqual(["Solidity"]);
+  expect(saved.profile.tracks[0].skills).toContain("Node.js");
+  expect(initial.profile.tracks[0].skills[0]).toBe("CSS");
+});
+
+it("reuses a skill across roles and distinguishes removing one membership from deleting it everywhere", () => {
+  mount();
+  change("Skills for", "FRONTEND");
+  change("React level", "intermediate");
+  change("Skills for", "FULLSTACK");
+  change("New skill", "React.js");
+  click("Add skill");
+  expect(
+    (screen.getByLabelText("React level") as HTMLSelectElement).value,
+  ).toBe("intermediate");
+  click("Remove Codex");
+  expect(screen.queryByText("Codex")).toBeNull();
+  change("Skills for", "");
+  expect(screen.getByText("Codex")).toBeTruthy();
+  click("Remove Codex");
+  expect(screen.queryByText("Codex")).toBeNull();
+  expect(
+    (screen.getByLabelText("Remove React") as HTMLButtonElement).disabled,
+  ).toBe(true);
 });

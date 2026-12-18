@@ -26,6 +26,7 @@ const proficiency = z.enum(proficiencyLevels).nullable();
 /** Stored match evidence is versioned separately from the public route. */
 const evidence = z.object({
   version: z.int(),
+  exclusionReason: text.nullable().optional(),
   role: text,
   locationPolicy: text.nullable(),
   locationReason: text.nullable(),
@@ -129,7 +130,7 @@ export function listVacancies(query: z.ZodObject) {
     ApiOperation({
       summary: 'Search active vacancies',
       description:
-        'Case-insensitive literal search over title, company, description and skills. Filters combine with AND. Score ties use newest publication, first observation and ID. Unscored jobs are included unless minScore is supplied.',
+        'Excludes explicit occupation, primary stack and experience mismatches before pagination. Case-insensitive literal search over title, company, description and skills. Filters combine with AND. Score ties use newest publication, first observation and ID. Unscored jobs are included unless minScore is supplied.',
     }),
     ...Object.entries(fields).map(([name, field]) =>
       ApiQuery({ name, required: false, schema: field }),
@@ -147,5 +148,5 @@ export const vacancy = applyDecorators(
   identifier('Vacancy'),
   ok('Vacancy', 'Normalized vacancy, original URL and optional assessment.'),
   failure(400, 'Invalid vacancy UUID.'),
-  failure(404, 'Vacancy is missing or inactive.'),
+  failure(404, 'Vacancy is missing, inactive or outside the development feed.'),
 );

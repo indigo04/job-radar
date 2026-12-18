@@ -26,8 +26,21 @@ createServer(async (req, res) => {
   if (path === "/profile")
     return send(200, {
       profile: {
-        sharedSkills: ["Codex", "ChatGPT", "Skill".repeat(22)],
-        tracks: [{ role: "FRONTEND", skills: ["React"] }],
+        sharedSkills: [
+          "Codex",
+          "ChatGPT",
+          "JavaScript",
+          "TypeScript",
+          "Skill".repeat(22),
+        ],
+        tracks: [
+          {
+            role: "FRONTEND",
+            skills: ["React", { name: "CSS", level: "intermediate" }],
+          },
+          { role: "FULLSTACK", skills: ["CSS", "Node.js"] },
+          { role: "BLOCKCHAIN", skills: ["Solidity"] },
+        ],
       },
       version: "test",
     });

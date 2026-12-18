@@ -4,12 +4,13 @@ export type ProfileSnapshot = {
   version: string;
   profile: {
     sharedSkills: Skill[];
+    skillLevels?: Record<string, string>;
     tracks: { role: string; skills: Skill[] }[];
     english?: string;
   };
 };
 
-/** Ungraded skills are stored as plain strings in the matching profile. */
+/** Role membership uses names. Older profiles can also contain inline proficiency. */
 export function skillName(skill: Skill) {
   return typeof skill === "string" ? skill : skill.name;
 }

@@ -31,7 +31,16 @@ Use the stable Vercel production hostname and the generated public Railway hostn
 ## 3. Configure Railway
 
 1. Select a free workspace and create an empty project with one empty service. Connect the GitHub repository and select `main`. Stage configuration changes together before starting the first deployment. Keep the frontend and scraper out of this service.
-2. Set **Root Directory** to `/backend`. In **Config File**, specify [`/backend/railway.json`](../backend/railway.json). Railway resolves this path from the repository root, independently of the [service root](https://docs.railway.com/guides/monorepo). The Docker build uses the backend's default final stage. Leave the start command unset and use a single replica.
+2. Set **Root Directory** to `/backend`. If the integration accepts **Config File**, specify [`/backend/railway.json`](../backend/railway.json) relative to the repository root. If it rejects the file, use the service settings below. The Docker build uses the backend's default final stage. Leave the start command unset, use a single replica and enable sleeping when idle.
+
+   | Service setting | Value |
+   | --- | --- |
+   | Dockerfile path relative to the service root | `Dockerfile` |
+   | Pre-deploy command | `npm run migrate:hosted` |
+   | Health check path and timeout | `/api/v1`, 120 seconds |
+   | Restart policy | On failure, up to 3 retries |
+
+   Keep these settings in sync with the JSON file. If the service is pinned to a commit, update the pin explicitly on the next release. A push to `main` alone will leave the pinned backend unchanged.
 3. In **Networking**, generate a public domain for the API. Railway assigns a `*.up.railway.app` hostname. Use this exact hostname on Vercel and the MacBook. Do not use a private Railway hostname. If Vercel assigns a different production URL, update the two frontend URLs below and the Google client together.
 4. Enter the following variables in the Railway service. Keep credentials out of the repository, logs and browser bundle. Use the production environment only.
 

@@ -40,6 +40,8 @@ export const profileSchema = z.strictObject({
         new Set(tracks.map((item) => item.role)).size === tracks.length,
       'Each role must occur once',
     ),
+  // Current editors store one level per name. Inline levels remain valid for older profiles.
+  skillLevels: z.record(name, z.enum(proficiencyLevels)).optional(),
   sharedSkills: z.array(skill),
   locationPolicy: z.literal('REMOTE_OR_RELOCATION').optional(),
   english: z.enum(levels).optional(),

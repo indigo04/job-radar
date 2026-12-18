@@ -128,7 +128,7 @@ export const saveProfile = applyDecorators(
   invalidOrigin,
   body(
     'ProfileSnapshot',
-    'Supply the complete profile with unique track roles and the version returned by GET /profile.',
+    'Supply the complete profile with unique track roles and the version returned by GET /profile. Use skillLevels to set one proficiency per skill across its assigned roles.',
   ),
   ok('SavedProfile', 'Persisted snapshot and rescoring outcome.'),
   failure(400, 'Invalid profile or version format.'),

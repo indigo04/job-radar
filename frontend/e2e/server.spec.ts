@@ -97,3 +97,28 @@ test("restores a filtered preview on reload and browser history navigation", asy
   ).toBeVisible();
   await expect(page.getByLabel("Any score")).toHaveValue("50");
 });
+
+test("filters effective skills and synchronizes levels without broadening role assignments", async ({
+  page,
+  baseURL,
+}) => {
+  await authenticate(page, baseURL!);
+  await page.goto("/account/profile");
+  const role = page.getByLabel("Skills for");
+  const css = page.getByLabel("CSS level");
+  await expect(css).toHaveCount(1);
+  await expect(css).toHaveValue("intermediate");
+  await role.selectOption("FRONTEND");
+  await expect(page.getByLabel("JavaScript level")).toBeVisible();
+  await expect(page.getByLabel("TypeScript level")).toBeVisible();
+  await css.selectOption("advanced");
+  await role.selectOption("FULLSTACK");
+  await expect(css).toHaveValue("advanced");
+  await expect(page.getByLabel("Node.js level")).toBeVisible();
+  await role.selectOption("BLOCKCHAIN");
+  await expect(css).toHaveCount(0);
+  await expect(page.getByLabel("Node.js level")).toHaveCount(0);
+  await expect(page.getByLabel("Solidity level")).toBeVisible();
+  await role.selectOption("");
+  await expect(css).toHaveValue("advanced");
+});

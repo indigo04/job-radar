@@ -1,0 +1,73 @@
+import { allowsDevelopmentRole } from './development-role.js';
+import type { MatchingProfile } from './profile.js';
+import { canonical } from './profile-skills.js';
+
+// Frameworks in the same language family are learnable gaps. Infrastructure,
+// version control and an industry's name are not evidence of language experience.
+const families = [
+  /\b(?:javascript|typescript|js|ts|node|nest|next\.js|react|vue|angular|express|svelte|nuxt|electron|reactjs|nextjs|nodejs|nestjs|expressjs|vuejs)\b/iu,
+  /\b(?:python|django|fastapi|flask)\b/iu,
+  /\b(?:php|laravel|symfony)\b/iu,
+  /\b(?:ruby|rails)\b/iu,
+  /\b(?:java|kotlin|spring)\b/iu,
+  /\b(?:go|golang)\b/iu,
+  /\b(?:solidity|vyper)\b/iu,
+  /\brust\b/iu,
+  /\bswift\b/iu,
+  /\bdart\b/iu,
+  /\bscala\b/iu,
+  /(?:\bc#|\.net\b|\bdotnet\b)/iu,
+  /\bc\+\+/iu,
+];
+
+type Vacancy = { title: string; experienceYears: number | null };
+type Evidence = { skill: string; priority: string };
+
+/** Use explicit title or required stack evidence. Never exclude solely for missing data. */
+export function exclusionReason(
+  job: Vacancy,
+  profile: MatchingProfile,
+  tags: Evidence[],
+  levels: string[],
+) {
+  if (!allowsDevelopmentRole(job.title)) return 'occupation';
+  const months = profile.tracks.map((track) => track.experienceMonths);
+  // Allow a one-year stretch and mixed junior/middle postings. An unknown track stays open.
+  if (months.every((value) => value !== undefined)) {
+    const available = Math.max(...months);
+    if (
+      job.experienceYears !== null &&
+      job.experienceYears * 12 > available + 12
+    )
+      return 'experience';
+    if (
+      available < 24 &&
+      levels.length &&
+      levels.every((level) => level === 'SENIOR' || level === 'LEAD')
+    )
+      return 'seniority';
+  }
+  const known = [
+    ...profile.sharedSkills,
+    ...profile.tracks.flatMap((track) => track.skills),
+  ].map((skill) => canonical(typeof skill === 'string' ? skill : skill.name));
+  // Explicit title alternatives take precedence over incidental tools in the requirements.
+  const named = families.filter((pattern) => pattern.test(job.title));
+  const primary = named.length
+    ? named
+    : families.filter((pattern) =>
+        tags.some(
+          (tag) => tag.priority === 'required' && pattern.test(tag.skill),
+        ),
+      );
+  const familiar = families.filter((pattern) =>
+    known.some((name) => pattern.test(name)),
+  );
+  if (
+    primary.length &&
+    familiar.length &&
+    !primary.some((pattern) => familiar.includes(pattern))
+  )
+    return 'stack';
+  return null;
+}

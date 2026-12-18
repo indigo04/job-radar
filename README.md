@@ -16,7 +16,7 @@ Docker Compose can run PostgreSQL alone for development or the [complete local s
 
 ## Free hosting
 
-The [deployment guide](deploy/README.md) covers Vercel Hobby (Next.js), Railway Free (NestJS) and Neon Free (PostgreSQL). The scraper runs on the owner's MacBook. In Railway, use one service with root `/backend` and config file [`/backend/railway.json`](backend/railway.json). Google sign-in uses the stable Vercel domain. PostgreSQL preserves edited skills and pending notifications across restarts.
+The [deployment guide](deploy/README.md) covers Vercel Hobby (Next.js), Railway Free (NestJS) and Neon Free (PostgreSQL). The scraper runs on the owner's MacBook. In Railway, use one service rooted at `/backend`. Apply the settings from [`backend/railway.json`](backend/railway.json) directly in the service if the integration does not accept a config file. Google sign-in uses the stable Vercel domain. PostgreSQL preserves edited skills and pending notifications across restarts.
 
 [Railway Free](https://docs.railway.com/pricing/free-plan) has a monthly usage allowance. The API can sleep when inactive. With alerts enabled, the server checks the queue at startup and after new vacancies commit. An empty queue has no polling timer. A pending retry can be delayed until the next wake-up. Keep Observe disabled while measuring idle usage.
 
@@ -28,7 +28,7 @@ For each requested source, the scraper checks local configuration and the backen
 
 ## Rank vacancies
 
-Copy the [example profile](backend/matching-profile.example.json) to `backend/matching-profile.local.json`, enter your skills by career track, and set `MATCHING_PROFILE_PATH=matching-profile.local.json` in `backend/.env`. The local profile is ignored by Git. Add or remove skills in a track or in the shared list. To record proficiency, replace a skill name with an entry such as `{"name":"React","level":"advanced"}`. The optional `REMOTE_OR_RELOCATION` policy evaluates advertised location options independently of workload. Restart the backend after editing the file manually. The dashboard updates skills and scores directly. New observations are scored automatically. To apply the current profile to previously stored vacancies, run the following from the repository root with PostgreSQL running.
+Copy the [example profile](backend/matching-profile.example.json) to `backend/matching-profile.local.json`, enter your skills by career track, and set `MATCHING_PROFILE_PATH=matching-profile.local.json` in `backend/.env`. The local profile is ignored by Git. Add or remove skills in a track or in the shared list. Use one profile-wide `"skillLevels": {"React":"advanced"}` map for proficiency. The optional `REMOTE_OR_RELOCATION` policy evaluates advertised location options independently of workload. Restart the backend after editing the file manually. The dashboard updates skills and scores directly. New observations are scored automatically. To apply the current profile to previously stored vacancies, run the following from the repository root with PostgreSQL running.
 
 ```sh
 npm --prefix backend run build
@@ -49,9 +49,9 @@ Configure the Google web client and owner subject in `backend/.env`, then follow
 
 ## Use the dashboard
 
-1. **Vacancies** shows all active jobs, including unscored listings, in pages of 12. Start with **Best match** or choose **Newest first**. Submit a search with Enter, then narrow it by role, seniority, work format, source or minimum score. **50+ points** includes exactly 50. Changing filters leaves alert settings unchanged.
-2. Select a vacancy to read the description, pay, work arrangements and language requirements. **Match breakdown** explains points for each criterion, missing skills and location restrictions. **Original listing** opens the provider page. Choose **Open vacancy page** (expand icon) to open the private `/jobs/<id>` link in a new tab. If the session has expired, sign in to continue to the same vacancy. On a phone, open **Filters** to refine the search and **All vacancies** to return from a preview.
-3. Open [Profile](http://localhost:3000/account/profile) and choose shared skills or a specific track. Add or remove a skill, adjust its level and choose **Save & rescore** before leaving. Use a writable local profile or the hosted PostgreSQL profile. The backend recalculates existing scores without sending alerts. [Dashboard guide](frontend/README.md)
+1. **Vacancies** shows up to 12 active jobs per page. Matching hides explicit conflicts in occupation, core technology or experience from the dashboard and alerts. Jobs with missing evidence remain available. Start with **Best match** or choose **Newest first**. Submit a search with Enter, then narrow it by role, seniority, work format, source or minimum score. **50+ points** includes exactly 50. Changing filters leaves alert settings unchanged.
+2. Select a vacancy to read the description, pay, work arrangements and language requirements. **Match breakdown** explains points for each criterion, missing skills and location restrictions. **Original listing** opens the provider page. Choose **Open vacancy page** (expand icon) to open the private `/jobs/<id>` link in the same tab. Use Back to restore the selected vacancy and filters. If the session has expired, sign in to continue to the same vacancy. On a phone, open **Filters** to refine the search and **All vacancies** to return from a preview.
+3. Open [Profile](http://localhost:3000/account/profile) to see every skill once under **All roles**. Filter by role or use the buttons below a skill to change its roles. Adjust its level once for all assigned roles and choose **Save & rescore** before leaving. Use a writable local profile or the hosted PostgreSQL profile. The backend recalculates existing scores without sending alerts. [Dashboard guide](frontend/README.md)
 
 The dashboard URL retains the submitted filters, sort, page and selected vacancy. The dark interface uses neon-red accents. A compact list starts at 320 CSS pixels, portrait tablets can show two cards per row and wider screens display the list and preview side by side. Typography and controls scale up for high-resolution displays.
 

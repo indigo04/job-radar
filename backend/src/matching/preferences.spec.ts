@@ -71,7 +71,7 @@ const profile: MatchingProfile = {
   locationPolicy: 'REMOTE_OR_RELOCATION',
 };
 
-it('rescoring reflects edits, aliases, track overrides and unknown proficiency', () => {
+it('rescoring reflects edits, aliases, shared levels and unknown proficiency', () => {
   const vacancy = { ...job, skills: [...job.skills] };
   const initial = scoreVacancy(vacancy, profile);
   expect(initial.matchDetails.criteria).toMatchObject({
@@ -116,4 +116,55 @@ it('keeps an unknown office arrangement open when both format and mobility are s
   );
   expect(result.matchDetails.criteria.work.assessed).toBe(false);
   expect(result.matchDetails.locationReason).toBe('relocation');
+});
+
+it('applies one explicit proficiency to every assigned role without leaking skills to unrelated roles', () => {
+  const vacancy = { ...job, skills: [...job.skills] };
+  const tracks = [
+    { role: 'FRONTEND', skills: ['TypeScript'] },
+    {
+      role: 'FULLSTACK',
+      skills: [
+        { name: 'TS', level: 'advanced' },
+        { name: 'typescript', level: 'basic' },
+      ],
+    },
+    { role: 'BLOCKCHAIN', skills: ['Solidity'] },
+  ] satisfies MatchingProfile['tracks'];
+  const result = scoreVacancy(vacancy, { sharedSkills: [], tracks });
+  expect(result.matchDetails.role).toBe('FRONTEND');
+  expect(result.matchDetails.skills[0]).toMatchObject({
+    level: 'advanced',
+    matched: true,
+    fit: 1,
+  });
+  const scores = new Map(
+    result.matchDetails.tracks.map((track) => [track.role, track.score]),
+  );
+  expect(scores.get('FULLSTACK')! - scores.get('BLOCKCHAIN')!).toBe(40);
+  const reversed = scoreVacancy(vacancy, {
+    sharedSkills: [],
+    tracks: [...tracks].reverse(),
+  });
+  expect(reversed.matchDetails.skills).toEqual(result.matchDetails.skills);
+});
+
+it('honors one explicit global level, including deliberate downgrades, without assigning orphaned names', () => {
+  const vacancy = { ...job, skills: [...job.skills] };
+  const saved = profileSchema.parse({
+    sharedSkills: [],
+    skillLevels: { TypeScript: 'basic', React: 'expert' },
+    tracks: [{ role: 'FRONTEND', skills: [{ name: 'TS', level: 'expert' }] }],
+  });
+  expect(scoreVacancy(vacancy, saved).matchDetails.skills[0]).toMatchObject({
+    level: 'basic',
+    fit: 0,
+  });
+  expect(
+    scoreVacancy({ ...vacancy, skills: [{ name: 'React' }] }, saved)
+      .matchDetails.skills[0],
+  ).toMatchObject({ matched: false, level: null });
+  expect(
+    profileSchema.safeParse({ ...saved, skillLevels: { CSS: 'high' } }).success,
+  ).toBe(false);
 });

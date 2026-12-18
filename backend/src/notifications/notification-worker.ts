@@ -1,3 +1,4 @@
+import { allowsDevelopmentRole } from '../matching/development-role.js';
 import {
   Inject,
   Injectable,
@@ -105,7 +106,12 @@ export class NotificationWorker implements OnModuleDestroy {
       orderBy: [{ availableAt: 'asc' }, { id: 'asc' }],
       include: {
         job: {
-          select: { isActive: true, matchScore: true, matchDetails: true },
+          select: {
+            title: true,
+            isActive: true,
+            matchScore: true,
+            matchDetails: true,
+          },
         },
       },
     });
@@ -128,6 +134,7 @@ export class NotificationWorker implements OnModuleDestroy {
       row.job.isActive &&
       row.job.matchScore !== null &&
       row.job.matchScore >= this.queue.minimum &&
+      allowsDevelopmentRole(row.job.title) &&
       hasMatchEvidence(row.job.matchDetails);
     if (
       !eligible ||

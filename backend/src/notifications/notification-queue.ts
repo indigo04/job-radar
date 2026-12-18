@@ -1,3 +1,4 @@
+import { allowsDevelopmentRole } from '../matching/development-role.js';
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { z } from 'zod';
@@ -9,6 +10,7 @@ export type Destination =
   | { channel: 'TELEGRAM'; recipient: string; token: string };
 
 const assessment = z.object({
+  exclusionReason: z.null().optional(),
   criteria: z.object({
     role: z.object({ assessed: z.boolean(), points: z.number() }),
     work: z.object({ points: z.number() }),
@@ -154,7 +156,10 @@ export class NotificationQueue {
         url: true,
       },
     });
-    const eligible = jobs.filter((job) => hasMatchEvidence(job.matchDetails));
+    const eligible = jobs.filter(
+      (job) =>
+        allowsDevelopmentRole(job.title) && hasMatchEvidence(job.matchDetails),
+    );
     if (!eligible.length) return;
     const data = eligible.flatMap((job) => {
       const snapshot = message(

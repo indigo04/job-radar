@@ -1,3 +1,5 @@
+import { exclusionReason } from './eligibility.js';
+import { canonical, profileLevels } from './profile-skills.js';
 import type { Job } from '../generated/prisma/client.js';
 import { locationEligibility } from './location.js';
 import {
@@ -21,31 +23,6 @@ type Vacancy = Pick<
 > & {
   skills: { name: string }[];
 };
-
-const aliases: Record<string, string> = {
-  js: 'javascript',
-  ts: 'typescript',
-  reactjs: 'react',
-  nextjs: 'next.js',
-  nodejs: 'node.js',
-  expressjs: 'express.js',
-  postgres: 'postgresql',
-  'react query': 'tanstack query',
-  sass: 'scss',
-  tailwind: 'tailwind css',
-  'rest api': 'rest',
-  websocket: 'websockets',
-  'openai codex': 'codex',
-};
-
-/** Collapse common spelling variants while preserving distinct technologies such as C++ and C#. */
-function canonical(value: string): string {
-  const key = value
-    .trim()
-    .toLowerCase()
-    .replace(/(react|next|node|express)\.js\b/g, '$1js');
-  return Object.hasOwn(aliases, key) ? aliases[key] : key;
-}
 
 const optional =
   /nice[- ]to[- ]have|preferred|bonus|would be a plus|як плюс|буде плюсом|бажан/iu;
@@ -211,16 +188,17 @@ export function scoreVacancy(job: Vacancy, profile: MatchingProfile) {
             levels.indexOf(profile.english) >= levels.indexOf(job.englishLevel),
           )
         : null;
+  const proficiency = profileLevels(profile);
   const tracks = profile.tracks.map((track) => {
-    // Track entries override shared aliases, allowing different proficiency by career direction.
-    const known = new Map<string, (typeof proficiencyLevels)[number] | null>();
-    for (const entry of [...profile.sharedSkills, ...track.skills]) {
-      if (typeof entry === 'string') known.set(canonical(entry), null);
-      else known.set(canonical(entry.name), entry.level);
-    }
+    // A global level is evidence only for roles that actually include the skill.
+    const known = new Set(
+      [...profile.sharedSkills, ...track.skills].map((entry) =>
+        canonical(typeof entry === 'string' ? entry : entry.name),
+      ),
+    );
     const skills = tags.map((tag) => {
-      const level = known.get(tag.skill);
-      const matched = level !== undefined;
+      const matched = known.has(tag.skill);
+      const level = matched ? (proficiency.get(tag.skill) ?? null) : null;
       let fit = Number(matched);
       if (matched && tag.requiredLevel) {
         fit =
@@ -231,7 +209,7 @@ export function scoreVacancy(job: Vacancy, profile: MatchingProfile) {
                   proficiencyLevels.indexOf(tag.requiredLevel),
               );
       }
-      return { ...tag, matched, level: level ?? null, fit };
+      return { ...tag, matched, level, fit };
     });
     const total = skills.reduce((sum, tag) => sum + tag.weight, 0);
     const matched = skills.reduce((sum, tag) => sum + tag.fit * tag.weight, 0);
@@ -276,7 +254,8 @@ export function scoreVacancy(job: Vacancy, profile: MatchingProfile) {
   return {
     matchScore: Math.round(best.score),
     matchDetails: {
-      version: 2,
+      version: 3,
+      exclusionReason: exclusionReason(job, profile, tags, jobLevels),
       locationPolicy: profile.locationPolicy ?? null,
       locationReason: location?.reason ?? null,
       role: best.role,

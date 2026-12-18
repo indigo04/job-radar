@@ -1,6 +1,13 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { skillName, type ProfileSnapshot, type Skill } from "./types";
+import type { ProfileSnapshot, Skill } from "./types";
+import {
+  memberships,
+  skillCatalog,
+  skillKey,
+  withSkills,
+  type SkillEntry,
+} from "./skills";
 
 /** Retain edits across track changes and conflicts. Only confirmed saves advance the version. */
 export function useProfile(initial: ProfileSnapshot, endpoint: string) {
@@ -10,30 +17,56 @@ export function useProfile(initial: ProfileSnapshot, endpoint: string) {
   const [status, setStatus] = useState("");
   const [saving, setSaving] = useState(false);
   const { profile } = snapshot;
-  const skills =
-    profile.tracks.find((item) => item.role === track)?.skills ??
-    profile.sharedSkills;
-  function replace(items: Skill[]) {
-    const next = track
-      ? {
-          tracks: profile.tracks.map((item) =>
-            item.role === track ? { ...item, skills: items } : item,
-          ),
-        }
-      : { sharedSkills: items };
-    setSnapshot({ ...snapshot, profile: { ...profile, ...next } });
+  const roles = profile.tracks.map((item) => item.role);
+  const catalog = skillCatalog(profile);
+  const entries = [...catalog.values()];
+  const visible = entries.filter(
+    (item) => !track || memberships(item, roles).includes(track),
+  );
+  const required = new Set(
+    roles.filter(
+      (role) =>
+        entries.filter((item) => item.roles.includes(role)).length === 1,
+    ),
+  );
+
+  function update(items: SkillEntry[]) {
+    setSnapshot({ ...snapshot, profile: withSkills(profile, items) });
     setStatus("Unsaved changes");
   }
+
+  function change(item: SkillEntry, skill: Skill) {
+    update(
+      entries.map((entry) => (entry === item ? { ...item, skill } : entry)),
+    );
+  }
+
+  function assign(item: SkillEntry, nextRoles: string[]) {
+    update(
+      entries.flatMap((entry) =>
+        entry !== item
+          ? [entry]
+          : nextRoles.length
+            ? [{ ...item, shared: false, roles: nextRoles }]
+            : [],
+      ),
+    );
+  }
+
   function add(name: string) {
-    if (
-      skills.some(
-        (skill) => skillName(skill).toLowerCase() === name.toLowerCase(),
-      )
-    ) {
-      setStatus("This skill is already listed.");
-      return false;
+    const existing = catalog.get(skillKey(name));
+    if (existing) {
+      if (!track || memberships(existing, roles).includes(track)) {
+        setStatus("This skill is already listed.");
+        return false;
+      }
+      assign(existing, [...existing.roles, track]);
+    } else {
+      update([
+        ...entries,
+        { skill: name, shared: !track, roles: track ? [track] : [] },
+      ]);
     }
-    replace([...skills, name]);
     return true;
   }
   async function save() {
@@ -44,7 +77,10 @@ export function useProfile(initial: ProfileSnapshot, endpoint: string) {
         method: "PUT",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(snapshot),
+        body: JSON.stringify({
+          ...snapshot,
+          profile: withSkills(profile, entries),
+        }),
       });
       if (response.status === 401 || response.status === 403) {
         router.replace("/");
@@ -72,11 +108,13 @@ export function useProfile(initial: ProfileSnapshot, endpoint: string) {
     }
   }
   return {
-    profile,
+    roles,
     track,
     setTrack,
-    skills,
-    replace,
+    visible,
+    required,
+    change,
+    assign,
     add,
     save,
     saving,

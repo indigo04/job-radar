@@ -24,7 +24,7 @@ import {
   Seniority,
   WorkFormat,
 } from '../generated/prisma/enums.js';
-import type { Prisma } from '../generated/prisma/client.js';
+import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 /** Authorize server-side vacancy reads independently of ingestion writes. */
@@ -91,6 +91,12 @@ const summary = {
   skills: { select: { name: true }, orderBy: { name: 'asc' } },
 } as const;
 
+// A missing assessment remains readable. Only an explicit mismatch excludes a row.
+// Apply the same condition before pagination, counts and private detail reads.
+const developmentRole: Prisma.JobWhereInput = {
+  matchDetails: { path: ['exclusionReason'], equals: Prisma.AnyNull },
+};
+
 /** Serve the owner's active vacancies and their stored assessments. */
 @vacancies
 @Controller('jobs')
@@ -118,6 +124,7 @@ export class JobsController {
       sort,
     } = parsed.data;
     const where: Prisma.JobWhereInput = {
+      ...developmentRole,
       isActive: true,
       category,
       seniority,
@@ -172,7 +179,7 @@ export class JobsController {
   @Header('Cache-Control', 'private, no-store')
   async detail(@Param('id', new ParseUUIDPipe()) id: string) {
     const row = await this.db.job.findFirst({
-      where: { id, isActive: true },
+      where: { ...developmentRole, id, isActive: true },
       select: {
         ...summary,
         description: true,

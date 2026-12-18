@@ -3,10 +3,11 @@
 import { field, panel, primary } from "../../components/styles";
 import { AddSkill } from "./add-skill";
 import { SkillRow } from "./skill-row";
-import { skillName, type ProfileSnapshot } from "./types";
+import type { ProfileSnapshot } from "./types";
+import { skillKey } from "./skills";
 import { useProfile } from "./use-profile";
 
-const roles: Record<string, string> = {
+const labels: Record<string, string> = {
   FRONTEND: "Frontend",
   FULLSTACK: "Full-stack",
   BLOCKCHAIN: "Blockchain",
@@ -22,11 +23,13 @@ export function Editor({
   endpoint: string;
 }) {
   const {
-    profile,
+    roles,
     track,
     setTrack,
-    skills,
-    replace,
+    visible,
+    required,
+    change,
+    assign,
     add,
     save,
     saving,
@@ -59,24 +62,33 @@ export function Editor({
             onChange={(event) => setTrack(event.target.value)}
           >
             <option value="">All roles</option>
-            {profile.tracks.map((item) => (
-              <option key={item.role} value={item.role}>
-                {roles[item.role]}
+            {roles.map((role) => (
+              <option key={role} value={role}>
+                {labels[role]}
               </option>
             ))}
           </select>
         </label>
         <AddSkill key={track} add={add} />
-        <div className="col-span-full grid grid-cols-[repeat(auto-fit,minmax(min(22rem,100%),1fr))] gap-x-8">
-          {skills.map((skill, index) => (
+        <p className="col-span-full text-sm text-muted">
+          <strong className="text-ink">{visible.length} skills</strong> · One
+          level applies across roles. Select a role below a skill to change its
+          assignment.
+          {track
+            ? " Remove affects only this role."
+            : " Add and remove apply to all roles."}
+        </p>
+        <div className="col-span-full grid grid-cols-[repeat(auto-fit,minmax(min(24rem,100%),1fr))] gap-x-8">
+          {visible.map((item) => (
             <SkillRow
-              key={skillName(skill) + index}
-              skill={skill}
-              required={Boolean(track) && skills.length === 1}
-              onChange={(next) =>
-                replace(skills.map((item, i) => (i === index ? next : item)))
-              }
-              onRemove={() => replace(skills.filter((_, i) => i !== index))}
+              key={skillKey(item.skill)}
+              item={item}
+              roles={roles}
+              labels={labels}
+              track={track}
+              required={required}
+              onChange={(skill) => change(item, skill)}
+              onAssign={(nextRoles) => assign(item, nextRoles)}
             />
           ))}
         </div>

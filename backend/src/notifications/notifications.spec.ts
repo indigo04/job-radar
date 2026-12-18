@@ -102,7 +102,10 @@ describe('owner notification settings and ingestion', () => {
     const findMany = vi
       .fn()
       .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([job]);
+      .mockResolvedValueOnce([
+        job,
+        { ...job, id: 'sales', title: 'Sales Manager (Web3)' },
+      ]);
     const createMany = vi.fn();
     const tx = {
       job: { findMany },
@@ -244,7 +247,12 @@ function worker(settings: Record<string, string> = mail) {
     status: 'PENDING',
     availableAt: new Date(),
     createdAt: new Date(),
-    job: { isActive: true, matchScore: 70, matchDetails: evidence },
+    job: {
+      title: 'Frontend Developer',
+      isActive: true,
+      matchScore: 70,
+      matchDetails: evidence,
+    },
   };
   return { service, row, ...table };
 }
@@ -364,6 +372,14 @@ describe('committed notification delivery', () => {
     });
   });
   it.each([
+    {
+      job: {
+        title: 'Digital Marketing Specialist (Web3)',
+        isActive: true,
+        matchScore: 90,
+        matchDetails: evidence,
+      },
+    },
     { job: { isActive: false, matchScore: 90 } },
     { job: { isActive: true, matchScore: 69 } },
     { job: { isActive: true, matchScore: null } },
@@ -423,6 +439,10 @@ it('keeps partial stack matches at 50 while rejecting neutral scores, tool-only 
   expect(queue({ ...enabled, ...mail }).minimum).toBe(50);
   expect(hasMatchEvidence(evidence)).toBe(true);
   expect(hasMatchEvidence(null)).toBe(false);
+  expect(hasMatchEvidence({ ...evidence, exclusionReason: 'stack' })).toBe(
+    false,
+  );
+  expect(hasMatchEvidence({ ...evidence, exclusionReason: null })).toBe(true);
   expect(hasMatchEvidence({ ...evidence, skills: [] })).toBe(false);
   expect(
     hasMatchEvidence({

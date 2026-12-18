@@ -39,8 +39,6 @@ export function JobDetails({
               href={"/jobs/" + job.id}
               title="Open vacancy page"
               aria-label="Open vacancy page"
-              target="_blank"
-              rel="noopener"
               prefetch={false}
             >
               <Maximize2 />

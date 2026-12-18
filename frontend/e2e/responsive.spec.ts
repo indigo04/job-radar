@@ -91,13 +91,20 @@ for (const [width, height] of [
       const open = page.getByRole("link", { name: "Open vacancy page" });
       await expect(open).toHaveAttribute("href", "/jobs/" + jobs[0].id);
       await capture("selected");
-      await page.goto("/jobs/" + jobs[0].id);
+      const selectedUrl = page.url();
+      await open.click();
+      await expect(page).toHaveURL("/jobs/" + jobs[0].id);
+      await expect(
+        page.getByRole("link", { name: "Original listing" }),
+      ).toHaveAttribute("target", "_blank");
       await expect(
         page.getByRole("heading", { name: jobs[0].title, level: 1 }),
       ).toBeVisible();
       await expect(page.getByText("Listed skills")).toBeVisible();
       await capture("vacancy");
-      await page.getByRole("link", { name: "All vacancies" }).click();
+      await page.goBack();
+      await expect(page).toHaveURL(selectedUrl);
+      await expect(open).toBeVisible();
       await page.getByRole("link", { name: "Profile" }).click();
       await page.getByLabel("Codex level").selectOption("expert");
       await expect(page.getByText("Unsaved changes")).toBeVisible();

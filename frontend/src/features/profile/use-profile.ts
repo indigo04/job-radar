@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { ProfileSnapshot, Skill } from "./types";
+import { skillName, type ProfileSnapshot } from "./types";
 import {
   memberships,
   skillCatalog,
@@ -14,15 +14,24 @@ export function useProfile(initial: ProfileSnapshot, endpoint: string) {
   const router = useRouter();
   const [snapshot, setSnapshot] = useState(initial);
   const [track, setTrack] = useState("");
+  const [search, setSearch] = useState("");
+  // Null closes the dialog. The empty key denotes a new skill.
+  const [target, setTarget] = useState<string | null>(null);
   const [status, setStatus] = useState("");
   const [saving, setSaving] = useState(false);
   const { profile } = snapshot;
   const roles = profile.tracks.map((item) => item.role);
   const catalog = skillCatalog(profile);
   const entries = [...catalog.values()];
-  const visible = entries.filter(
-    (item) => !track || memberships(item, roles).includes(track),
-  );
+  const visible = entries
+    .filter(
+      (item) =>
+        (!track || memberships(item, roles).includes(track)) &&
+        skillName(item.skill)
+          .toLowerCase()
+          .includes(search.trim().toLowerCase()),
+    )
+    .sort((a, b) => skillName(a.skill).localeCompare(skillName(b.skill), "en"));
   const required = new Set(
     roles.filter(
       (role) =>
@@ -30,45 +39,24 @@ export function useProfile(initial: ProfileSnapshot, endpoint: string) {
     ),
   );
 
-  function update(items: SkillEntry[]) {
+  /** Replace the whole entry by its original key so a rename reaches every role. */
+  function apply(next: SkillEntry | null) {
+    const items = entries.filter((entry) => skillKey(entry.skill) !== target);
+    if (next) {
+      items.push(next);
+      if (track && !memberships(next, roles).includes(track)) setTrack("");
+      if (
+        !skillName(next.skill)
+          .toLowerCase()
+          .includes(search.trim().toLowerCase())
+      )
+        setSearch("");
+    }
     setSnapshot({ ...snapshot, profile: withSkills(profile, items) });
     setStatus("Unsaved changes");
+    setTarget(null);
   }
 
-  function change(item: SkillEntry, skill: Skill) {
-    update(
-      entries.map((entry) => (entry === item ? { ...item, skill } : entry)),
-    );
-  }
-
-  function assign(item: SkillEntry, nextRoles: string[]) {
-    update(
-      entries.flatMap((entry) =>
-        entry !== item
-          ? [entry]
-          : nextRoles.length
-            ? [{ ...item, shared: false, roles: nextRoles }]
-            : [],
-      ),
-    );
-  }
-
-  function add(name: string) {
-    const existing = catalog.get(skillKey(name));
-    if (existing) {
-      if (!track || memberships(existing, roles).includes(track)) {
-        setStatus("This skill is already listed.");
-        return false;
-      }
-      assign(existing, [...existing.roles, track]);
-    } else {
-      update([
-        ...entries,
-        { skill: name, shared: !track, roles: track ? [track] : [] },
-      ]);
-    }
-    return true;
-  }
   async function save() {
     setSaving(true);
     setStatus("Updating vacancy scores…");
@@ -113,9 +101,12 @@ export function useProfile(initial: ProfileSnapshot, endpoint: string) {
     setTrack,
     visible,
     required,
-    change,
-    assign,
-    add,
+    search,
+    setSearch,
+    target,
+    setTarget,
+    catalog,
+    apply,
     save,
     saving,
     status,

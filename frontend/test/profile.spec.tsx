@@ -31,47 +31,68 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
-const click = (name: string | RegExp) =>
-  fireEvent.click(screen.getByRole("button", { name }));
-const change = (label: string, value: string) => {
-  const field = screen.getByLabelText(label);
-  if (field instanceof HTMLInputElement) {
-    fireEvent.change(field, { target: { value } });
-    return;
-  }
-  choose(label, value);
+const button = (name: string) =>
+  screen.getByRole("button", { name }) as HTMLButtonElement;
+const click = (name: string) => fireEvent.click(button(name));
+const nameField = () => screen.getByLabelText("Skill name");
+const rename = (value: string) =>
+  fireEvent.change(nameField(), { target: { value } });
+const search = (value: string) =>
+  fireEvent.change(screen.getByLabelText("Search skills"), {
+    target: { value },
+  });
+const level = (name: string) =>
+  screen.getByLabelText(name + " level").textContent;
+const editLevel = (name: string, value: string) => {
+  click("Edit " + name);
+  choose("Proficiency", value);
+  click("Apply changes");
 };
 
-it("edits shared and role skills, preserves preferences and retries scoring with the new version", async () => {
+it("stages a new skill with a level and explicit roles and retries rescoring with the new version", async () => {
   const request = mount();
-
-  await screen.findByText("Matching profile");
-  change("Codex level", "Advanced");
-  change("New skill", "   ");
-  fireEvent.submit(screen.getByLabelText("New skill").closest("form")!);
+  editLevel("Codex", "Advanced");
+  click("Add skill");
+  rename("   ");
+  expect(button("Add skill").disabled).toBe(true);
+  fireEvent.submit(nameField().closest("form")!);
+  rename(" codex ");
+  expect(screen.getByRole("alert").textContent).toContain("already listed");
+  rename(" ChatGPT ");
+  expect(button("Add skill").disabled).toBe(true);
+  click("Frontend");
+  click("Full-stack");
+  click("Add skill");
   expect(screen.getByText("Unsaved changes")).toBeTruthy();
-  change("New skill", " codex ");
+  choose("Skills for", "Frontend");
+  click("Edit React");
+  expect(button("Frontend").disabled).toBe(false);
+  click("Cancel");
   click("Add skill");
-  expect(screen.getByText(/already listed/)).toBeTruthy();
-  change("New skill", " ChatGPT ");
+  expect(button("Frontend").getAttribute("aria-pressed")).toBe("true");
+  expect(button("Full-stack").getAttribute("aria-pressed")).toBe("false");
+  rename("Vue");
+  choose("Proficiency", "Intermediate");
   click("Add skill");
-  change("Skills for", "Frontend");
-  expect(
-    (screen.getByLabelText("Remove React") as HTMLButtonElement).disabled,
-  ).toBe(true);
-  change("New skill", "Vue");
-  click("Add skill");
-  change("React level", "Basic");
-  change("React level", "Unspecified");
-  click("Remove React");
-  change("Vue level", "Intermediate");
-  change("Skills for", "All roles");
+  editLevel("React", "Basic");
+  editLevel("React", "Unspecified");
+  click("Edit React");
+  click("Delete skill");
+  click("Back");
+  click("Delete skill");
+  click("Delete skill");
+  expect(screen.queryByText("React")).toBeNull();
+  choose("Skills for", "All roles");
   expect(screen.getByText("ChatGPT")).toBeTruthy();
+  expect(request).not.toHaveBeenCalled();
   const profile = {
     english: "B1",
-    sharedSkills: ["Codex", "ChatGPT"],
+    sharedSkills: ["Codex"],
     skillLevels: { Codex: "advanced", Vue: "intermediate" },
-    tracks: [{ role: "FRONTEND", skills: ["Vue"] }, snapshot.profile.tracks[1]],
+    tracks: [
+      { role: "FRONTEND", skills: ["ChatGPT", "Vue"] },
+      { role: "FULLSTACK", skills: ["ChatGPT", "Node"] },
+    ],
   };
   request
     .mockResolvedValueOnce(json({ profile, version: "new", rescored: false }))
@@ -104,7 +125,7 @@ it("keeps the edited profile after conflicts or failed saves and returns to sign
   const request = mount();
 
   await screen.findByText("Matching profile");
-  change("Codex level", "Expert");
+  editLevel("Codex", "Expert");
   request
     .mockResolvedValueOnce(failed(409))
     .mockResolvedValueOnce(failed(500))
@@ -113,9 +134,7 @@ it("keeps the edited profile after conflicts or failed saves and returns to sign
   await screen.findByText(/Profile changed/);
   click("Save & rescore");
   await screen.findByText(/Could not confirm/);
-  expect(
-    (screen.getByLabelText("Codex level") as HTMLButtonElement).value,
-  ).toBe("expert");
+  expect(level("Codex")).toBe("Expert");
   click("Save & rescore");
   await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
 });
@@ -144,41 +163,39 @@ it("merges legacy levels, keeps memberships separate and saves one level across 
     },
   };
   render(<Editor initial={initial} endpoint={api + "/profile"} />);
-  const level = (name: string) =>
-    (screen.getByLabelText(name + " level") as HTMLButtonElement).value;
-  const roleButton = (skill: string, role: string) =>
-    within(screen.getByRole("group", { name: skill + " roles" })).getByRole(
-      "button",
-      { name: role },
-    );
-  expect(screen.getByText("7 skills")).toBeTruthy();
+  expect(screen.getByText("7")).toBeTruthy();
   expect(screen.getAllByLabelText("CSS level")).toHaveLength(1);
-  expect(level("CSS")).toBe("intermediate");
+  expect(level("CSS")).toBe("Intermediate");
   expect(screen.queryByLabelText("TS level")).toBeNull();
-  change("Skills for", "Full-stack");
-  expect(level("CSS")).toBe("intermediate");
-  change("CSS level", "Expert");
-  change("Skills for", "Frontend");
-  expect(level("CSS")).toBe("expert");
-  expect(level("JavaScript")).toBe("intermediate");
-  expect(level("TypeScript")).toBe("");
-  change("TypeScript level", "Advanced");
-  change("New skill", "js");
-  click("Add skill");
-  expect(screen.getByText(/already listed/)).toBeTruthy();
-  change("Skills for", "Blockchain");
+  const roles = screen.getByLabelText("CSS roles");
+  expect(within(roles).queryByRole("button")).toBeNull();
+  expect(roles.textContent).toBe("Full-stackFrontend");
+  choose("Skills for", "Full-stack");
+  editLevel("CSS", "Expert");
+  choose("Skills for", "Frontend");
+  expect(level("CSS")).toBe("Expert");
+  expect(level("JavaScript")).toBe("Intermediate");
+  expect(level("TypeScript")).toBe("Unspecified");
+  editLevel("TypeScript", "Advanced");
+  choose("Skills for", "Blockchain");
   expect(screen.queryByLabelText("CSS level")).toBeNull();
-  expect(level("TypeScript")).toBe("advanced");
-  fireEvent.click(roleButton("Node.js", "Full-stack"));
-  click("Remove Node.js");
-  expect(screen.queryByLabelText("Node.js level")).toBeNull();
-  change("Skills for", "Full-stack");
-  expect(level("Node.js")).toBe("");
-  change("Skills for", "All roles");
-  fireEvent.click(roleButton("JavaScript", "Blockchain"));
-  expect(
-    roleButton("JavaScript", "Blockchain").getAttribute("aria-pressed"),
-  ).toBe("false");
+  expect(level("TypeScript")).toBe("Advanced");
+  click("Edit Node.js");
+  click("Full-stack");
+  click("Blockchain");
+  click("Apply changes");
+  expect(screen.getByLabelText("Skills for").textContent).toBe("All roles");
+  expect(screen.getByLabelText("Node.js roles").textContent).toBe("Full-stack");
+  choose("Skills for", "Blockchain");
+  expect(screen.queryByText("Node.js")).toBeNull();
+  choose("Skills for", "Full-stack");
+  expect(level("Node.js")).toBe("Unspecified");
+  click("Edit JavaScript");
+  click("Blockchain");
+  click("Apply changes");
+  expect(screen.getByLabelText("JavaScript roles").textContent).toBe(
+    "Full-stackFrontend",
+  );
   click("Save & rescore");
   await screen.findByText(/Profile changed/);
   const saved = JSON.parse(String(request.mock.calls[0][1]!.body));
@@ -199,23 +216,56 @@ it("merges legacy levels, keeps memberships separate and saves one level across 
   expect(initial.profile.tracks[0].skills[0]).toBe("CSS");
 });
 
-it("reuses a skill across roles and distinguishes removing one membership from deleting it everywhere", () => {
+it("keeps the last explicit skill and cancels edits without changing the draft", () => {
   mount();
-  change("Skills for", "Frontend");
-  change("React level", "Intermediate");
-  change("Skills for", "Full-stack");
-  change("New skill", "React.js");
+  click("Edit React");
+  expect(button("Delete skill").disabled).toBe(true);
+  expect(button("Frontend").disabled).toBe(true);
+  expect(screen.getByText(/Add another skill/)).toBeTruthy();
+  rename("Vue");
+  click("Full-stack");
+  choose("Proficiency", "Expert");
+  click("Cancel");
+  expect(screen.queryByText("Vue")).toBeNull();
+  expect(screen.queryByText("Unsaved changes")).toBeNull();
+  expect(screen.getByLabelText("React roles").textContent).toBe("Frontend");
+  expect(level("React")).toBe("Unspecified");
+});
+
+it("prevents alias collisions and renames one skill across all assigned roles", async () => {
+  const request = mount();
+  choose("Skills for", "Full-stack");
   click("Add skill");
-  expect(
-    (screen.getByLabelText("React level") as HTMLButtonElement).value,
-  ).toBe("intermediate");
-  click("Remove Codex");
-  expect(screen.queryByText("Codex")).toBeNull();
-  change("Skills for", "All roles");
-  expect(screen.getByText("Codex")).toBeTruthy();
-  click("Remove Codex");
-  expect(screen.queryByText("Codex")).toBeNull();
-  expect(
-    (screen.getByLabelText("Remove React") as HTMLButtonElement).disabled,
-  ).toBe(true);
+  rename(" React.js ");
+  expect(button("Add skill").disabled).toBe(true);
+  click("Edit existing skill");
+  expect(screen.getByDisplayValue("React")).toBeTruthy();
+  click("Full-stack");
+  choose("Proficiency", "Intermediate");
+  click("Apply changes");
+  search("  REAC ");
+  expect(screen.getByText("1")).toBeTruthy();
+  click("Edit React");
+  rename("Node");
+  expect(button("Apply changes").disabled).toBe(true);
+  rename("  Vue  ");
+  click("Apply changes");
+  expect(level("Vue")).toBe("Intermediate");
+  expect(screen.queryByLabelText("React level")).toBeNull();
+  expect(screen.getByLabelText("Vue roles").textContent).toBe(
+    "FrontendFull-stack",
+  );
+  search("absent");
+  expect(screen.getByText(/No skills match/)).toBeTruthy();
+  search("");
+  request.mockResolvedValue(failed(409));
+  click("Save & rescore");
+  await screen.findByText(/Profile changed/);
+  const saved = JSON.parse(String(request.mock.calls[0][1]!.body)).profile;
+  expect(saved.skillLevels).toEqual({ Vue: "intermediate" });
+  expect(saved.tracks).toEqual([
+    { role: "FRONTEND", skills: ["Vue"] },
+    { role: "FULLSTACK", skills: ["Vue", "Node"] },
+  ]);
+  expect(snapshot.profile.tracks[0].skills).toEqual(["React"]);
 });

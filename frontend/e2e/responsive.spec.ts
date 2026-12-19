@@ -20,6 +20,7 @@ for (const [width, height] of [
   [360, 800],
   [390, 844],
   [600, 900],
+  [673, 900],
   [768, 1024],
   [820, 1180],
   [960, 720],
@@ -138,7 +139,39 @@ for (const [width, height] of [
       await expect(page).toHaveURL(selectedUrl);
       await expect(open).toBeVisible();
       await page.getByRole("link", { name: "Profile" }).click();
-      await choose(page, "Codex level", "Expert");
+      const edit = page.getByRole("button", { name: "Edit Codex" });
+      const rolesSummary = page.getByLabel("Codex roles");
+      const proficiency = page.getByLabel("Codex level");
+      await expect(rolesSummary.getByRole("button")).toHaveCount(0);
+      await expect(rolesSummary).toContainText("Blockchain");
+      if (width > 672) {
+        const longName = page.getByText("Skill".repeat(22), { exact: true });
+        await expect(longName).toHaveAttribute("title", "Skill".repeat(22));
+        await expect(longName).toHaveCSS("text-overflow", "ellipsis");
+        const cells = [
+          page.getByText("Codex", { exact: true }),
+          proficiency,
+          rolesSummary,
+          edit,
+        ];
+        const centers = await Promise.all(
+          cells.map(async (cell) => {
+            const box = (await cell.boundingBox())!;
+            return box.y + box.height / 2;
+          }),
+        );
+        expect(Math.max(...centers) - Math.min(...centers)).toBeLessThan(2);
+      }
+      await capture("skills");
+      await edit.click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toBeVisible();
+      await capture("edit-skill");
+      await choose(page, "Proficiency", "Expert");
+      await dialog.getByRole("button", { name: "Blockchain" }).click();
+      await dialog.getByRole("button", { name: "Apply changes" }).click();
+      await expect(rolesSummary).not.toContainText("Blockchain");
+      await expect(proficiency).toHaveText("Expert");
       await expect(page.getByText("Unsaved changes")).toBeVisible();
       await capture("profile");
       expect(errors).toEqual([]);

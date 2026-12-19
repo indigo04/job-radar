@@ -111,7 +111,9 @@ test("filters effective skills and synchronizes levels without broadening role a
   await choose(page, "Skills for", "Frontend");
   await expect(page.getByLabel("JavaScript level")).toBeVisible();
   await expect(page.getByLabel("TypeScript level")).toBeVisible();
-  await choose(page, "CSS level", "Advanced");
+  await page.getByRole("button", { name: "Edit CSS", exact: true }).click();
+  await choose(page, "Proficiency", "Advanced");
+  await page.getByRole("button", { name: "Apply changes" }).click();
   await choose(page, "Skills for", "Full-stack");
   await expect(css).toHaveText("Advanced");
   await expect(page.getByLabel("Node.js level")).toBeVisible();
@@ -134,8 +136,17 @@ test("supports keyboard selection, dismissal and clearing without losing sibling
   await roles.press("Enter");
   await expect(page.getByRole("listbox")).toBeVisible();
   await page.keyboard.press("End");
+  await expect(
+    page.getByRole("option", { name: "Other", exact: true }),
+  ).toBeFocused();
   await page.keyboard.press("Home");
+  await expect(
+    page.getByRole("option", { name: "All roles", exact: true }),
+  ).toBeFocused();
   await page.keyboard.press("ArrowDown");
+  await expect(
+    page.getByRole("option", { name: "Frontend", exact: true }),
+  ).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/category=FRONTEND/);
   await expect(page).toHaveURL(/minScore=50/);
@@ -170,4 +181,43 @@ test.describe("touch filters", () => {
     await expect(page).toHaveURL(/seniority=UNKNOWN/);
     await expect(page.getByRole("listbox")).toBeHidden();
   });
+});
+
+test("creates, renames and removes a draft skill while keeping profile settings private", async ({
+  page,
+  baseURL,
+}) => {
+  await authenticate(page, baseURL!);
+  await page.goto("/account/profile");
+  const add = page.getByRole("button", { name: "Add skill" });
+  await add.click();
+  const dialog = page.getByRole("dialog");
+  const name = dialog.getByLabel("Skill name");
+  await name.fill("Viem");
+  await expect(
+    dialog.getByRole("button", { name: "Add skill" }),
+  ).toBeDisabled();
+  await dialog.getByRole("button", { name: "Blockchain" }).click();
+  await dialog.getByRole("button", { name: "Frontend" }).click();
+  await choose(page, "Proficiency", "Basic");
+  await dialog.getByRole("button", { name: "Add skill" }).click();
+  await expect(page.getByLabel("Viem roles")).toHaveText("FrontendBlockchain");
+  const edit = page.getByRole("button", { name: "Edit Viem" });
+  await edit.click();
+  await name.fill("will cancel");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(edit).toBeVisible();
+  await edit.click();
+  await name.fill("viem");
+  await dialog.getByRole("button", { name: "Frontend" }).click();
+  await dialog.getByRole("button", { name: "Apply changes" }).click();
+  await expect(page.getByLabel("viem level")).toHaveText("Basic");
+  await expect(page.getByLabel("viem roles")).toHaveText("Blockchain");
+  await page.getByLabel("Search skills").fill("viem");
+  await page.getByRole("button", { name: "Edit viem" }).click();
+  await dialog.getByRole("button", { name: "Delete skill" }).click();
+  await expect(dialog.getByText(/from all roles/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Delete skill" }).click();
+  await expect(page.getByText("No skills match your search.")).toBeVisible();
 });

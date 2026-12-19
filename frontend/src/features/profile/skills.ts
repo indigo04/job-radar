@@ -1,3 +1,4 @@
+import { proficiency } from "./presentation";
 import { skillName, type Skill, type ProfileSnapshot } from "./types";
 
 type Profile = ProfileSnapshot["profile"];
@@ -9,7 +10,7 @@ export type SkillEntry = {
   roles: string[];
 };
 
-const levels = ["basic", "intermediate", "advanced", "expert"];
+const levels = proficiency.map((item) => item.value);
 
 // Keep the editor aligned with the matching engine's technology aliases.
 const aliases = new Map(

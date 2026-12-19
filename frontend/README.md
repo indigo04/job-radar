@@ -57,7 +57,14 @@ Details use container queries so the score and actions fit both the preview and 
 
 ## Edit skills
 
-Configure a [writable local profile](../backend/README.md#owner-profile-api). In [Profile](http://localhost:3000/account/profile), choose **All roles** for the complete skill list. A specific track also shows skills shared with that track. Enter a name, click **Add skill**, then set a level or keep **Unspecified**. Changing a level updates it in every role. Use the buttons under a skill to change which roles include it. Adding or removing a skill in **All roles** applies to the entire profile. In a specific track, those actions affect only that track. Each track needs at least one explicit skill. Other settings, including English, experience and location preferences, are preserved.
+Use a [writable profile](../backend/README.md#owner-profile-api). Open [Profile](http://localhost:3000/account/profile) and choose **All roles** to see each skill once. Search by name or filter by role. Each row shows the skill, its shared proficiency and its assigned roles. The role labels are read-only.
+
+- **Add skill** opens a draft with a name, a proficiency menu and role choices. A specific role filter preselects that role. With **All roles**, select at least one role. Leave the level **Unspecified** if needed.
+- **Edit** opens the same fields for an existing skill. A rename or level change applies across all roles. Toggle roles to add or remove assignments, then select **Apply changes**. Cancel or press Escape to discard the dialog edits.
+- If a name or alias is already in use, **Edit existing skill** opens that entry. No duplicates are created.
+- The trash button in **Edit** asks for confirmation before removing a skill from every role in the draft. Each role needs at least one explicit skill. Add a replacement first if the last one is locked.
+
+All edits stay local until you save. English, experience and location preferences are preserved.
 
 Select **Save & rescore** and wait for confirmation before leaving the tab. Reopen **Vacancies** to see updated scores. If a save conflicts, reload the current profile and review the changes. If scoring fails after a successful save, save again to retry. A session expiry prompts you to sign in again. **Sign out** revokes the backend session.
 
@@ -75,4 +82,4 @@ npm run build
 npm run test:e2e
 ```
 
-With Google Chrome already installed, skip the Chromium installation and run `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`. Add `JOBRADAR_SCREENSHOTS=1` to save previews in the ignored `test-results/` directory. Playwright starts Next.js on `127.0.0.1:3187` and a synthetic API on `127.0.0.1:3188`. Use Node.js 26 for the fixture. No Google account, production backend, database or delivery credentials are required. Tests verify server HTML, session isolation, skeletons, recovery from failed and missing requests, history navigation, and 15 viewport sizes including both tablet orientations, 4K and 5K.
+With Google Chrome already installed, skip the Chromium installation and run `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`. Add `JOBRADAR_SCREENSHOTS=1` to save previews in the ignored `test-results/` directory. Playwright starts Next.js on `127.0.0.1:3187` and a synthetic API on `127.0.0.1:3188`. Use Node.js 26 for the fixture. No Google account, production backend, database or delivery credentials are required. Tests verify server HTML, session isolation, skeletons, recovery from failed and missing requests, history navigation, and 16 viewport sizes including both tablet orientations, 4K and 5K.

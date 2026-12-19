@@ -1,94 +1,83 @@
-import { Check, X } from "lucide-react";
-import { SelectField } from "../../components/select-field";
-import { iconButton } from "../../components/styles";
+import { Pencil } from "lucide-react";
+import { columns, proficiency, roleLabels } from "./presentation";
 import { skillName, type Skill } from "./types";
-import { memberships, type SkillEntry } from "./skills";
 
-const proficiency = [
-  { value: null, label: "Unspecified" },
-  { value: "basic", label: "Basic" },
-  { value: "intermediate", label: "Intermediate" },
-  { value: "advanced", label: "Advanced" },
-  { value: "expert", label: "Expert" },
-];
+const colors: Record<string, string> = {
+  FRONTEND: "bg-teal-400/8 text-teal-200",
+  FULLSTACK: "bg-violet-400/10 text-violet-200",
+  BLOCKCHAIN: "bg-amber-400/8 text-amber-200",
+  BACKEND: "bg-sky-400/10 text-sky-200",
+};
 
-/** Level edits apply everywhere. Membership changes only affect the selected roles. */
+/** Show the shared proficiency in plain text. Only the Edit button starts an interaction. */
 export function SkillRow({
-  item,
+  skill,
   roles,
-  labels,
-  track,
-  required,
-  onChange,
-  onAssign,
+  onEdit,
 }: {
-  item: SkillEntry;
+  skill: Skill;
   roles: string[];
-  labels: Record<string, string>;
-  track: string;
-  required: Set<string>;
-  onChange: (next: Skill) => void;
-  onAssign: (roles: string[]) => void;
+  onEdit: () => void;
 }) {
-  const { skill } = item;
   const name = skillName(skill);
-  const assigned = memberships(item, roles);
-  const locked = (role: string) =>
-    item.roles.includes(role) && required.has(role);
-  const remaining = (role: string) =>
-    assigned.filter((value) => value !== role);
-  const protectedSkill = track ? locked(track) : item.roles.some(locked);
+  const rank =
+    typeof skill === "string"
+      ? 0
+      : proficiency.findIndex((item) => item.value === skill.level);
   return (
-    <div className="grid min-w-0 content-start gap-1 border-t border-edge py-3">
-      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1 phone:flex phone:gap-2">
-        <b className="col-span-full min-w-0 flex-1 font-medium">{name}</b>
-        <SelectField
-          label={name + " level"}
-          className="phone:w-40"
-          value={typeof skill === "string" ? "" : skill.level}
-          options={proficiency}
-          onChange={(level) => onChange(level ? { name, level } : name)}
-        />
-        <button
-          disabled={protectedSkill}
-          title={
-            protectedSkill
-              ? "Each role needs at least one dedicated skill."
-              : "Remove " + name
-          }
-          className={iconButton}
-          aria-label={"Remove " + name}
-          onClick={() => onAssign(track ? remaining(track) : [])}
-        >
-          <X />
-        </button>
-      </div>
-      <div
+    <li
+      className={
+        columns +
+        " scroll-mt-32 border-t border-edge/80 py-3 hover:bg-white/2 tablet:py-2"
+      }
+    >
+      <span className="min-w-0 truncate font-semibold" title={name}>
+        {name}
+      </span>
+      <span
+        role="group"
+        aria-label={name + " level"}
+        className="col-start-1 row-start-2 flex items-center gap-2 text-sm text-muted tablet:col-start-auto tablet:row-start-auto"
+      >
+        <span aria-hidden className="flex h-4 items-end gap-0.5">
+          {["h-1.5", "h-2", "h-3", "h-4"].map((height, i) => (
+            <span
+              key={height}
+              className={
+                height +
+                " w-1 rounded-xs " +
+                (i < rank ? "bg-bright" : "bg-white/15")
+              }
+            />
+          ))}
+        </span>
+        {proficiency[rank].label}
+      </span>
+      <span
         role="group"
         aria-label={name + " roles"}
-        className="flex flex-wrap gap-x-1"
+        className="col-span-full row-start-3 flex flex-wrap gap-1.5 tablet:col-span-1 tablet:row-start-auto"
       >
-        {roles.map((role) => {
-          const selected = assigned.includes(role);
-          return (
-            <button
-              type="button"
-              key={role}
-              aria-pressed={selected}
-              disabled={locked(role) || (selected && assigned.length === 1)}
-              onClick={() =>
-                onAssign(selected ? remaining(role) : [...assigned, role])
-              }
-              className="group inline-flex min-h-11 items-center text-xs font-medium text-muted aria-pressed:text-bright"
-            >
-              <span className="inline-flex items-center gap-1 rounded-full border border-edge px-2 py-1 group-hover:border-muted group-aria-pressed:border-accent/40 group-aria-pressed:bg-accent/10">
-                {selected && <Check className="size-3" aria-hidden />}
-                {labels[role]}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
+        {roles.map((role) => (
+          <span
+            key={role}
+            className={
+              "rounded-md px-2 py-1 text-xs font-medium whitespace-nowrap " +
+              colors[role]
+            }
+          >
+            {roleLabels[role]}
+          </span>
+        ))}
+      </span>
+      <button
+        type="button"
+        aria-label={"Edit " + name}
+        onClick={onEdit}
+        className="col-start-2 row-span-2 row-start-1 inline-flex min-h-11 items-center justify-center gap-2 self-center justify-self-end rounded-lg px-2.5 text-sm font-medium text-muted hover:bg-accent/10 hover:text-bright focus-visible:text-bright tablet:col-start-auto tablet:row-span-1 tablet:row-start-auto"
+      >
+        <Pencil className="size-4" aria-hidden /> Edit
+      </button>
+    </li>
   );
 }

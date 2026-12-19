@@ -12,7 +12,11 @@ export type SourceExecutionStage =
 
 /** Why a provider was not executed by the local orchestrator. */
 export type SourceSkipReason =
-  'DISABLED' | 'NOT_REGISTERED' | 'OVERLAPPING_RUN';
+  | 'DISABLED'
+  | 'NOT_REGISTERED'
+  | 'OVERLAPPING_RUN'
+  | 'FRESH'
+  | 'RECENT_ATTEMPT';
 
 /** Stable failure identifier suitable for aggregation without raw exception details. */
 export type SourceExecutionErrorCode =

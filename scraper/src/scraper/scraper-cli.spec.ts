@@ -14,6 +14,8 @@ describe('parseScraperCommand', () => {
   it.each([
     ['plan', 'PLAN'],
     ['schedule', 'SCHEDULE'],
+    ['watch', 'WATCH'],
+    ['fallback', 'FALLBACK'],
   ] as const)('parses %s command', (command, mode) => {
     expect(parseScraperCommand([command])).toEqual({ mode });
   });
@@ -39,11 +41,14 @@ describe('parseScraperCommand', () => {
     );
   });
 
-  it.each(['plan', 'schedule'])('rejects extra arguments for %s', (command) => {
-    expect(() => parseScraperCommand([command, 'djinni'])).toThrow(
-      'does not accept arguments',
-    );
-  });
+  it.each(['plan', 'schedule', 'watch', 'fallback'])(
+    'rejects extra arguments for %s',
+    (command) => {
+      expect(() => parseScraperCommand([command, 'djinni'])).toThrow(
+        /not accept arguments/u,
+      );
+    },
+  );
 
   it.each(['unknown', ' '])('rejects invalid source "%s"', (source) => {
     expect(() => parseScraperCommand(['once', source])).toThrow(

@@ -4,7 +4,16 @@ The standalone NestJS CLI collects vacancies from Djinni, DOU and Jobico, normal
 
 ## MacBook collection for the hosted dashboard
 
-Follow the [deployment guide](../deploy/README.md) and use the [hosted environment template](../deploy/scraper.env.example). From this directory, build with `npm run build` and run `node --env-file=.env.production dist/main.js plan` before switching to `once` or `schedule`. Use the backend's HTTPS Railway public address and shared ingestion key. Keep the database, Google, Observe and notification credentials on the backend. The longer API timeouts allow for a sleeping instance.
+Follow the [deployment guide](../deploy/README.md) and use the [hosted environment template](../deploy/scraper.env.example). From this directory, build with `npm run build` and run `node --env-file=.env.production dist/main.js plan` before switching to `once` or enabling the automatic runners. Use the backend's HTTPS Railway public address and shared ingestion key. Keep the database, Google, Observe and notification credentials on the backend. The longer API timeouts allow for a sleeping instance.
+
+## Automatic collection
+
+Use the [installation and recovery guide](../deploy/README.md#automatic-collection). These one-shot commands support DJINNI and DOU. Neither starts the long-running scheduler or uses its interval.
+
+- `node --env-file=.env.production dist/main.js watch` is the local LaunchAgent tick. It reads the public filtered Djinni RSS and DOU remote feed. New Djinni IDs or new DOU IDs with likely developer titles trigger the corresponding full adapter after a three-minute freshness guard. Other DOU titles and edits are picked up by the regular searches. Feed order alone has no effect. The private working directory holds only IDs and timing in `.jobradar-*.json` checkpoints. A missing checkpoint prompts a regular check.
+- `node --env-file=.env.production dist/main.js fallback` checks the API directly. It works independently of the Mac, RSS and local files. Run it only when testing the GitHub fallback. It can write real data.
+
+The local tick checks each 20-minute time window. Both normal checks and the fallback skip successes younger than 15 minutes. Failed or unfinished attempts get a 15-minute cooldown. The local tick also backs off for 15 minutes after a feed failure, during which the fallback can still use the full adapter. Feed hints never enter the database. A full run still validates source enablement, acquires a lease, renews it and confirms persistence. A skip is a normal scheduled outcome. A failed or partial import exits nonzero. Scheduling alone does not enable notifications.
 
 ## Project setup
 

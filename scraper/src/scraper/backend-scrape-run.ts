@@ -14,7 +14,7 @@ import { failedExecution } from './scrape-execution-error.js';
 
 type Collect = () => Promise<CompletableSourceExecution>;
 
-/** Share one lazy registry snapshot across the eligible sources of a single run. */
+/** Share the registry until a scheduled collection could have made its snapshot stale. */
 export class BackendScrapeRun {
   private readonly logger = new Logger(BackendScrapeRun.name);
   private registry?: Promise<SourcesResponse>;
@@ -22,6 +22,7 @@ export class BackendScrapeRun {
   constructor(
     private readonly client: BackendApiClientService,
     private readonly trigger: ScrapeTrigger,
+    private readonly minimumAgeMinutes?: number,
   ) {}
 
   /** Acquire before fetching and report success only after a matching receipt. */
@@ -34,6 +35,29 @@ export class BackendScrapeRun {
     const provider = sources.find((item) => item.name === source);
     if (!provider) return 'NOT_REGISTERED';
     if (!provider.isEnabled) return 'DISABLED';
+
+    if (this.minimumAgeMinutes !== undefined) {
+      const now = Date.now();
+      if (
+        provider.lastSuccessAt &&
+        now - Date.parse(provider.lastSuccessAt) <
+          this.minimumAgeMinutes * 60_000
+      ) {
+        return 'FRESH';
+      }
+      // Sleep, a delayed runner or a failed fetch must not trigger an immediate retry.
+      if (
+        provider.lastAttemptAt &&
+        (!provider.lastSuccessAt ||
+          Date.parse(provider.lastAttemptAt) >
+            Date.parse(provider.lastSuccessAt)) &&
+        now - Date.parse(provider.lastAttemptAt) < 15 * 60_000
+      ) {
+        return 'RECENT_ATTEMPT';
+      }
+      // The next source may have completed on another host during this fetch.
+      this.registry = undefined;
+    }
 
     const requestId = randomUUID();
     const leaseToken = randomBytes(32).toString('hex');

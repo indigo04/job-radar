@@ -1,6 +1,8 @@
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 
+import { HttpService } from './http/http.service.js';
+import { runTick } from './scraper/scheduled-tick.js';
 import { AppModule } from './app.module.js';
 
 import { parseScraperCommand } from './scraper/scraper-cli.js';
@@ -70,6 +72,18 @@ async function bootstrap(): Promise<void> {
           networkRequests: false,
         });
 
+        return;
+      }
+
+      case 'WATCH':
+      case 'FALLBACK': {
+        const ok = await runTick(
+          command.mode,
+          settings.enabledSources,
+          app.get(ScraperService),
+          app.get(HttpService),
+        );
+        if (!ok && !process.exitCode) process.exitCode = 1;
         return;
       }
 

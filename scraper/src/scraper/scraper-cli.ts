@@ -3,7 +3,7 @@ import { JobSource } from '../common/enums/job.enums.js';
 /** Parsed CLI mode with optional source overrides for one-shot execution. */
 export type ScraperCommand =
   | {
-      readonly mode: 'PLAN';
+      readonly mode: 'PLAN' | 'WATCH' | 'FALLBACK';
     }
   | {
       readonly mode: 'ONCE';
@@ -29,6 +29,13 @@ export function parseScraperCommand(args: readonly string[]): ScraperCommand {
       return {
         mode: 'PLAN',
       };
+    }
+
+    case 'watch':
+    case 'fallback': {
+      if (rest.length)
+        throw new Error('Scheduled ticks do not accept arguments');
+      return { mode: command === 'watch' ? 'WATCH' : 'FALLBACK' };
     }
 
     case 'schedule': {
@@ -67,7 +74,7 @@ export function parseScraperCommand(args: readonly string[]): ScraperCommand {
     default:
       throw new Error(
         `Unknown scraper command: "${command}". ` +
-          'Expected plan, once or schedule.',
+          'Expected plan, once, watch, fallback or schedule.',
       );
   }
 }

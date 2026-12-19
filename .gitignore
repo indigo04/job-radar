@@ -47,3 +47,6 @@ build/
 /backend/.claude/skills/
 /backend/.windsurf/skills/
 /backend/skills-lock.json
+
+# Local RSS checkpoints
+.jobradar-*.json*

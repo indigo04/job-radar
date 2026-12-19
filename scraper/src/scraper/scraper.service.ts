@@ -333,7 +333,11 @@ export class ScraperService {
     const runId = randomUUID();
 
     const trigger = options.trigger;
-    const backend = new BackendScrapeRun(this.client, trigger);
+    const backend = new BackendScrapeRun(
+      this.client,
+      trigger,
+      options.minimumAgeMinutes,
+    );
 
     const sources = [...new Set(options.sources)];
 

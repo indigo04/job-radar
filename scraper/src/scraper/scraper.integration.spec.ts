@@ -223,6 +223,91 @@ describe('ScraperService integration', () => {
       }
     });
 
+    it('skips fresh and recently attempted providers independently, including clock skew', async () => {
+      const now = Date.now();
+      const since = (minutes: number) =>
+        new Date(now - minutes * 60000).toISOString();
+      api.getSources.mockResolvedValueOnce({
+        sources: [
+          { ...sources[0], lastSuccessAt: since(-1) },
+          { ...sources[1], lastSuccessAt: since(25), lastAttemptAt: since(5) },
+        ],
+      });
+      const opts = {
+        sources: [D, O],
+        trigger: 'GITHUB_ACTIONS' as const,
+        minimumAgeMinutes: 15,
+      };
+      expect((await service.execute(opts)).sourceResults).toMatchObject([
+        { skipReason: 'FRESH' },
+        { skipReason: 'RECENT_ATTEMPT' },
+      ]);
+      expect(api.acquire).not.toHaveBeenCalled();
+      api.getSources.mockResolvedValueOnce({
+        sources: [
+          { ...sources[0], lastAttemptAt: since(5) },
+          { ...sources[1], lastSuccessAt: since(14) },
+        ],
+      });
+      expect((await service.execute(opts)).sourceResults).toMatchObject([
+        { skipReason: 'RECENT_ATTEMPT' },
+        { skipReason: 'FRESH' },
+      ]);
+      expect(api.acquire).not.toHaveBeenCalled();
+    });
+
+    it('collects at the boundary and rechecks the second source after the first commit', async () => {
+      const minutesAgo = (n: number) =>
+        new Date(Date.now() - n * 60000).toISOString();
+      const djinni = vi
+        .spyOn(moduleRef.get(DjinniAdapter), 'fetchJobs')
+        .mockResolvedValue([]);
+      const dou = vi
+        .spyOn(moduleRef.get(DouAdapter), 'fetchJobs')
+        .mockResolvedValue([]);
+      api.getSources
+        .mockResolvedValueOnce({
+          sources: [
+            {
+              ...sources[0],
+              lastAttemptAt: minutesAgo(16),
+              lastSuccessAt: minutesAgo(15),
+            },
+            sources[1],
+          ],
+        })
+        .mockResolvedValueOnce({
+          sources: [{ ...sources[1], lastSuccessAt: minutesAgo(1) }],
+        });
+      const run = await service.execute({
+        sources: [D, O],
+        trigger: 'GITHUB_ACTIONS',
+        minimumAgeMinutes: 15,
+      });
+      expect(run.sourceResults).toMatchObject([
+        { status: 'SUCCESS' },
+        { skipReason: 'FRESH' },
+      ]);
+      expect(api.getSources).toHaveBeenCalledTimes(2);
+      expect(djinni).toHaveBeenCalledOnce();
+      expect(dou).not.toHaveBeenCalled();
+      api.getSources.mockResolvedValueOnce({
+        sources: [{ ...sources[1], lastAttemptAt: minutesAgo(15) }],
+      });
+      await service.execute({
+        sources: [O],
+        trigger: 'LOCAL',
+        minimumAgeMinutes: 3,
+      });
+      expect(dou).toHaveBeenCalledOnce();
+      await service.execute({
+        sources: [D],
+        trigger: 'LOCAL',
+        minimumAgeMinutes: 3,
+      });
+      expect(djinni).toHaveBeenCalledTimes(2);
+    });
+
     it('refreshes remote eligibility on each run and skips absent or disabled sources', async () => {
       api.getSources.mockResolvedValueOnce({
         sources: [{ ...sources[0], isEnabled: false }],

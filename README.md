@@ -16,7 +16,7 @@ Docker Compose can run PostgreSQL alone for development or the [complete local s
 
 ## Free hosting
 
-The [deployment guide](deploy/README.md) covers Vercel Hobby (Next.js), Railway Free (NestJS) and Neon Free (PostgreSQL). The scraper runs on the owner's MacBook. In Railway, use one service rooted at `/backend`. Apply the settings from [`backend/railway.json`](backend/railway.json) directly in the service if the integration does not accept a config file. Google sign-in uses the stable Vercel domain. PostgreSQL preserves edited skills and pending notifications across restarts.
+The [deployment guide](deploy/README.md) covers Vercel Hobby (Next.js), Railway Free (NestJS) and Neon Free (PostgreSQL). The [automatic scraper](deploy/README.md#automatic-collection) checks RSS every five minutes on the owner's MacBook. GitHub Actions checks for missed updates every 20 minutes. In Railway, use one service rooted at `/backend`. Apply the settings from [`backend/railway.json`](backend/railway.json) directly in the service if the integration does not accept a config file. Google sign-in uses the stable Vercel domain. PostgreSQL preserves edited skills and pending notifications across restarts.
 
 [Railway Free](https://docs.railway.com/pricing/free-plan) has a monthly usage allowance. The API can sleep when inactive. With alerts enabled, the server checks the queue at startup and after new vacancies commit. An empty queue has no polling timer. A pending retry can be delayed until the next wake-up. Keep Observe disabled while measuring idle usage.
 
@@ -157,7 +157,7 @@ docker compose exec postgres psql -U jobradar -d jobradar -c \
   'SELECT s.name AS source, j.title, j.company, j.url FROM jobs j JOIN sources s ON s.id = j."sourceId" ORDER BY j."firstSeenAt" DESC LIMIT 10'
 ```
 
-For scheduled collection, set `SCRAPER_SCHEDULER_ENABLED=true` and `SCRAPE_INTERVAL_MINUTES` in `scraper/.env`, then run `npm --prefix scraper run start:prod -- schedule`. The first collection starts after the configured interval. Ctrl+C drains the active run. To stop the development database and retain its volume, use `npm run db:down`.
+For a standalone timer without the Mac agent or GitHub fallback, set `SCRAPER_SCHEDULER_ENABLED=true` and `SCRAPE_INTERVAL_MINUTES` in `scraper/.env`, then run `npm --prefix scraper run start:prod -- schedule`. The first collection starts after the configured interval. Ctrl+C drains the active run. To stop the development database and retain its volume, use `npm run db:down`.
 
 ## Optional telemetry
 

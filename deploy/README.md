@@ -7,7 +7,7 @@ This guide prepares a personal portfolio deployment with one private owner. It r
 | Next.js | Vercel, project root `frontend/` | Browsers use the dashboard origin for Google, logout and profile edits. Private server reads go to Railway over HTTPS. |
 | NestJS | One Railway web service, root `backend/` | Handles authentication, ingestion, matching and the notification queue. |
 | PostgreSQL | One Neon project | Stores vacancies, sessions, profile revisions and notifications. Only the backend needs database credentials. |
-| Scraper | Owner's MacBook | Sends results directly to Railway over HTTPS. No inbound connection to the laptop is required. |
+| Scraper | Owner's MacBook and GitHub Actions | Sends results directly to Railway over HTTPS. No inbound connection to the laptop is required. |
 
 ### Resource limits
 
@@ -89,7 +89,53 @@ node --env-file=.env.production dist/main.js once DJINNI DOU
 
 4. Keep notifications off for the first import. Verify the list, matching evidence and job details. Railway Free assigns the region. Check that each collection finishes within the backend transaction deadline, especially when the service and Neon are far apart. A repeated import should update existing jobs without duplicating them.
 5. Configure [Resend and/or Telegram](../backend/README.md#owner-notifications) in Railway, then set `NOTIFICATIONS_ENABLED=true` in the service variables and deploy. Check provider requirements before opting in. Alerts apply to new eligible jobs at **50 or above**. Verify delivery on the next qualifying vacancy. Optional [Observe](../README.md#optional-telemetry) credentials belong only on the backend.
-6. To start scheduled collection, set `SCRAPER_SCHEDULER_ENABLED=true` in the MacBook production file and run `node --env-file=.env.production dist/main.js schedule` from `scraper/`. The template uses a 60-minute interval. Collection pauses while the MacBook sleeps or the process is stopped.
+6. Enable the two independent schedules below. Avoid running the standalone timer alongside them.
+
+## Automatic collection
+
+Use the private production environment from section 5 with `SCRAPER_ENABLED_SOURCES=DJINNI,DOU` and the built-in scheduler **off**. Each invocation exits. Keep notifications off until delivery is configured and tested.
+
+| Executor | Schedule | Behavior |
+| --- | --- | --- |
+| macOS user LaunchAgent | Login, then minutes 02, 07, 12, …, 57 | Poll public RSS. A new ID can trigger an early refresh for one source. Check both sources in every 20-minute window. |
+| [GitHub Actions](../.github/workflows/scraper-fallback.yml) | Minutes 05, 25 and 45 UTC or manual dispatch on main | Build, test and publish any missing dashboard updates. Skip sources with a success or outstanding attempt in the last 15 minutes. |
+
+Both use the backend registry, per-source leases and idempotent ingestion. See the [CLI guide](../scraper/README.md#automatic-collection) for timing, signal limitations and failure handling. The schedules are targets. RSS publication, device sleep, network latency and runner queues affect actual freshness. Each full cycle makes up to 5 Djinni requests and 28 DOU requests before retries. Keep the two-second provider delay. Check for rate limits and monitor Railway usage and [Neon compute](https://neon.com/docs/introduction/plans). Checking PostgreSQL every five minutes can prevent suspension even when there are no new jobs.
+
+### Install on macOS
+
+From a reviewed checkout with Node 26 and the production build, run these commands in a new shell at the repository root. The agent uses a private release copy so local builds cannot interrupt it. Only the environment file is linked. Keep its permissions at 600. No administrator access is required.
+
+```sh
+set -eu
+umask 077
+base="$HOME/Library/Application Support/JobRadar"
+release="$base/scraper-$(git rev-parse --short HEAD)"
+agent="$HOME/Library/LaunchAgents/app.jobradar.scraper.plist"
+mkdir -p "$base" "$HOME/Library/LaunchAgents"
+test ! -e "$agent"
+mkdir "$release"
+cp -R scraper/dist scraper/package.json scraper/package-lock.json "$release/"
+npm --prefix "$release" ci --omit=dev --ignore-scripts --no-audit --no-fund
+ln -s "$PWD/scraper/.env.production" "$release/.env.production"
+(cd "$release" && node --env-file=.env.production dist/main.js plan)
+cp deploy/app.jobradar.scraper.plist "$release/agent.plist"
+plutil -replace WorkingDirectory -string "$release" "$release/agent.plist"
+plutil -replace ProgramArguments.4 -string "$(command -v node)" "$release/agent.plist"
+plutil -lint "$release/agent.plist"
+install -m 600 "$release/agent.plist" "$agent"
+launchctl bootstrap "gui/$(id -u)" "$agent"
+```
+
+Check the latest exit code with `launchctl print "gui/$(id -u)/app.jobradar.scraper"`. Inspect `last-run.log` in the release directory locally. It is replaced on each tick and can contain listing metadata. A quiet tick reports unchanged feeds. A sleeping laptop resumes on wake. Logging out stops the agent until next login.
+
+To stop automatic Mac runs, use `launchctl bootout "gui/$(id -u)/app.jobradar.scraper"` and move the plist out of `~/Library/LaunchAgents`. To upgrade, stop it first, rebuild the new revision and repeat the installation. Repeat after switching Node if the pinned executable disappears. For GitHub-only operation leave the agent stopped and disable any separate CLI timer.
+
+### Configure the GitHub fallback
+
+Under **Settings → Secrets and variables → Actions**, set the repository variable `JOBRADAR_API_URL` to the trusted HTTPS Railway root ending in `/api/v1` and store the matching `INTERNAL_API_KEY` as the repository secret `JOBRADAR_SCRAPER_KEY`. Never supply database credentials. Only the last step receives the scraper key. Keep write access restricted and review workflows before merging. The workflow accepts no untrusted inputs and has read-only repository permissions. No pull request triggers it.
+
+Choose **Actions → JobRadar scraper fallback → Run workflow** on `main` to check the setup. A manual dispatch applies the same freshness rules. Verify actual imports through `scrape_runs` with trigger `GITHUB_ACTIONS` or `LOCAL`. A skipped source creates no run. A failed build or partial import fails the job. Disable this workflow in Actions to pause the backup. [GitHub schedules](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) can be delayed or dropped and public schedules can be disabled after 60 days of repository inactivity. Check that the workflow stays enabled.
 
 ## Updates and recovery
 

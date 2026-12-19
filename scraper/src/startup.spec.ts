@@ -110,6 +110,44 @@ describe('Scraper process lifecycle', () => {
     expect(process.exitCode).toBe(expected);
     expect(process.listeners(signal)).toEqual(old);
   });
+  it.each([
+    [0, undefined, 0],
+    [1, undefined, 1],
+    [1, 130, 130],
+  ] as const)(
+    'reports %i failed scheduled sources with previous exit %s',
+    async (failed, previous, code) => {
+      args('fallback');
+      process.exitCode = previous;
+      execute.mockResolvedValue({
+        counts: { sources: { failed, partial: 0 } },
+      });
+      await import('./main.js');
+      await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
+      expect(execute).toHaveBeenCalledWith({
+        sources: ['DOU'],
+        trigger: 'GITHUB_ACTIONS',
+        minimumAgeMinutes: 15,
+      });
+      expect(process.exitCode ?? 0).toBe(code);
+    },
+  );
+  it('refuses a local watch tick with no providers before contacting the network', async () => {
+    args('watch');
+    vi.spyOn(services, 'getConfig').mockReturnValueOnce({
+      ...settings,
+      enabledSources: [],
+    });
+    await import('./main.js');
+    await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
+    expect(console.error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining('DJINNI or DOU'),
+      }),
+    );
+    expect(execute).not.toHaveBeenCalled();
+    expect(process.exitCode).toBe(1);
+  });
   it('fails if scheduling is disabled', async () => {
     args('schedule');
     start.mockReturnValue(false);

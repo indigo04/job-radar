@@ -1,0 +1,51 @@
+name: JobRadar scraper fallback
+
+on:
+  schedule:
+    - cron: '5,25,45 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jobradar-scraper-production
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main' && vars.JOBRADAR_API_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: scraper
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scraper
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          package-manager-cache: false
+      - name: Build and verify the production scraper
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+          npm run test:e2e
+      - name: Publish missing JobRadar updates under per-source leases
+        env:
+          API_URL: ${{ vars.JOBRADAR_API_URL }}
+          INTERNAL_API_KEY: ${{ secrets.JOBRADAR_SCRAPER_KEY }}
+          SCRAPER_ENABLED_SOURCES: DJINNI,DOU
+          SCRAPER_SCHEDULER_ENABLED: 'false'
+          SCRAPER_API_TIMEOUT_MS: '60000'
+          SCRAPER_API_COMPLETION_TIMEOUT_MS: '150000'
+        # Public logs must not expose search terms, listings or API responses.
+        run: |
+          if ! node dist/main.js fallback > "$RUNNER_TEMP/jobradar.log" 2>&1; then
+            echo "::error::JobRadar failed to confirm one or more sources."
+            exit 1
+          fi
+          echo "All enabled sources were updated, fresh or already claimed."

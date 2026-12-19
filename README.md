@@ -10,7 +10,7 @@ JobRadar collects, stores and scores vacancies against a configurable candidate 
 | --- | --- | --- |
 | [scraper](scraper/) | TypeScript, NestJS 12, Axios, Cheerio, Zod | Fetch and normalize provider records, extract job attributes, deduplicate external IDs and coordinate collection through the internal API. |
 | [backend](backend/) | TypeScript, NestJS 12, NestJS Observe, Swagger UI, OpenAPI 3.0.3, Prisma 7, PostgreSQL 17, Zod, Google Auth Library, Resend and Telegram Bot API | Authenticate the scraper, grant per-source leases and persist vacancies, skills and run results, and rank jobs with explainable scores. |
-| [frontend](frontend/) | Next.js 16 App Router, React 19, Tailwind CSS 4, Lucide React | Server-rendered dashboard, private vacancy links, streamed match breakdowns and a separate skill editor. |
+| [frontend](frontend/) | Next.js 16 App Router, React 19, Tailwind CSS 4, Base UI, Lucide React | Server-rendered dashboard, private vacancy links, streamed match breakdowns and a separate skill editor. |
 
 Docker Compose can run PostgreSQL alone for development or the [complete local stack](#run-in-docker) with Node.js 26, automated migrations and persistent profile storage. The three apps have independent npm packages and lockfiles. Root npm scripts start local services, install dependencies and build the apps. Tests use Vitest with V8 coverage. The NestJS packages use Oxlint and the frontend uses ESLint.
 
@@ -53,7 +53,7 @@ Configure the Google web client and owner subject in `backend/.env`, then follow
 2. Select a vacancy to read the description, pay, work arrangements and language requirements. **Match breakdown** explains points for each criterion, missing skills and location restrictions. **Original listing** opens the provider page. Choose **Open vacancy page** (expand icon) to open the private `/jobs/<id>` link in the same tab. Use Back to restore the selected vacancy and filters. If the session has expired, sign in to continue to the same vacancy. On a phone, open **Filters** to refine the search and **All vacancies** to return from a preview.
 3. Open [Profile](http://localhost:3000/account/profile) to see every skill once under **All roles**. Filter by role or use the buttons below a skill to change its roles. Adjust its level once for all assigned roles and choose **Save & rescore** before leaving. Use a writable local profile or the hosted PostgreSQL profile. The backend recalculates existing scores without sending alerts. [Dashboard guide](frontend/README.md)
 
-The dashboard URL retains the submitted filters, sort, page and selected vacancy. The dark interface uses neon-red accents. A compact list starts at 320 CSS pixels, portrait tablets can show two cards per row and wider screens display the list and preview side by side. Typography and controls scale up for high-resolution displays.
+The dashboard and profile share custom select menus. Use the arrow keys to move through an open menu, Enter to choose and Escape to cancel. The dashboard URL retains the submitted filters, sort, page and selected vacancy. The dark interface uses neon-red accents. A compact list starts at 320 CSS pixels, portrait tablets can show two cards per row and wider screens display the list and preview side by side. Typography and controls scale up for high-resolution displays.
 
 ## Browse vacancies through the API
 

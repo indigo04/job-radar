@@ -1,3 +1,4 @@
+import { choose } from "./choose";
 import { randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
 import { jobs } from "./fixtures.mts";
@@ -81,7 +82,7 @@ test("restores a filtered preview on reload and browser history navigation", asy
   await search.fill("React & UI");
   await search.press("Enter");
   await expect(page).toHaveURL(/q=React\+%26\+UI/);
-  await page.getByLabel("Any score").selectOption("50");
+  await choose(page, "Any score", "50+ points");
   await expect(page).toHaveURL(/minScore=50/);
   await page.getByRole("link", { name: /Web3 Engineer/ }).click();
   await expect(page).toHaveURL(new RegExp("job=" + jobs[3].id));
@@ -90,12 +91,12 @@ test("restores a filtered preview on reload and browser history navigation", asy
     page.getByRole("heading", { name: "Web3 Engineer" }),
   ).toBeVisible();
   await expect(search).toHaveValue("React & UI");
-  await expect(page.getByLabel("Any score")).toHaveValue("50");
+  await expect(page.getByLabel("Any score")).toHaveText("50+ points");
   await page.goBack();
   await expect(
     page.getByRole("heading", { name: jobs[0].title }),
   ).toBeVisible();
-  await expect(page.getByLabel("Any score")).toHaveValue("50");
+  await expect(page.getByLabel("Any score")).toHaveText("50+ points");
 });
 
 test("filters effective skills and synchronizes levels without broadening role assignments", async ({
@@ -104,21 +105,69 @@ test("filters effective skills and synchronizes levels without broadening role a
 }) => {
   await authenticate(page, baseURL!);
   await page.goto("/account/profile");
-  const role = page.getByLabel("Skills for");
   const css = page.getByLabel("CSS level");
   await expect(css).toHaveCount(1);
-  await expect(css).toHaveValue("intermediate");
-  await role.selectOption("FRONTEND");
+  await expect(css).toHaveText("Intermediate");
+  await choose(page, "Skills for", "Frontend");
   await expect(page.getByLabel("JavaScript level")).toBeVisible();
   await expect(page.getByLabel("TypeScript level")).toBeVisible();
-  await css.selectOption("advanced");
-  await role.selectOption("FULLSTACK");
-  await expect(css).toHaveValue("advanced");
+  await choose(page, "CSS level", "Advanced");
+  await choose(page, "Skills for", "Full-stack");
+  await expect(css).toHaveText("Advanced");
   await expect(page.getByLabel("Node.js level")).toBeVisible();
-  await role.selectOption("BLOCKCHAIN");
+  await choose(page, "Skills for", "Blockchain");
   await expect(css).toHaveCount(0);
   await expect(page.getByLabel("Node.js level")).toHaveCount(0);
   await expect(page.getByLabel("Solidity level")).toBeVisible();
-  await role.selectOption("");
-  await expect(css).toHaveValue("advanced");
+  await choose(page, "Skills for", "All roles");
+  await expect(css).toHaveText("Advanced");
+});
+
+test("supports keyboard selection, dismissal and clearing without losing sibling filters", async ({
+  page,
+  baseURL,
+}) => {
+  await authenticate(page, baseURL!);
+  await page.goto("/account?minScore=50");
+  const roles = page.getByRole("combobox", { name: "All roles" });
+  await roles.focus();
+  await roles.press("Enter");
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Home");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/category=FRONTEND/);
+  await expect(page).toHaveURL(/minScore=50/);
+  await expect(roles).toHaveText("Frontend");
+  await choose(page, "Sort by", "Newest first");
+  await expect(page).toHaveURL(/sort=newest/);
+  await roles.click();
+  await page.getByLabel("Search vacancies").click();
+  await expect(page.getByRole("listbox")).toBeHidden();
+  await expect(roles).toHaveText("Frontend");
+  await choose(page, "All roles", "All roles");
+  await expect(page).not.toHaveURL(/category=FRONTEND/);
+  await expect(page).toHaveURL(/minScore=50/);
+  await expect(page).toHaveURL(/sort=newest/);
+});
+
+test.describe("touch filters", () => {
+  test.use({
+    hasTouch: true,
+    viewport: { width: 320, height: 568 },
+    reducedMotion: "reduce",
+  });
+  test("allows tapping the last option in a constrained viewport", async ({
+    page,
+    baseURL,
+  }) => {
+    await authenticate(page, baseURL!);
+    await page.goto("/account");
+    await page.getByRole("button", { name: "Filters" }).tap();
+    await page.getByRole("combobox", { name: "All levels" }).tap();
+    await page.getByRole("option", { name: "Unspecified" }).tap();
+    await expect(page).toHaveURL(/seniority=UNKNOWN/);
+    await expect(page.getByRole("listbox")).toBeHidden();
+  });
 });

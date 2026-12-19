@@ -1,6 +1,6 @@
 # JobRadar frontend
 
-Next.js 16 App Router and React 19 render the owner workspace. Tailwind CSS 4 handles the layout and theme. Lucide provides the icons.
+Next.js 16 App Router and React 19 render the owner workspace. Tailwind CSS 4 handles the layout and theme. Base UI powers the [shared select menus](src/components/select-field.tsx) and Lucide provides the icons.
 
 | Route | Rendering and interaction |
 | --- | --- |
@@ -28,13 +28,15 @@ The [local stack](../README.md#run-in-docker) sets `JOBRADAR_STANDALONE=true` du
 ## Rendering and code splitting
 
 - [Routes](src/app/) compose server views. [Private API reads](src/lib/private-api.ts) verify the owner, forward only the session cookie and use uncached requests. The static build contains no owner data.
-- [Vacancy components](src/features/vacancies/) split filtering, list navigation and detail rendering. The search form receives server-rendered controls. Next.js loads the [editor](src/features/profile/editor.tsx) on its own route. Its navigation link disables prefetching.
+- [Vacancy components](src/features/vacancies/) split filtering, list navigation and detail rendering. The server prepares the option labels and initial values. Each [filter](src/features/vacancies/filters/filter-select.tsx) submits its choice through the same GET form as the search field. Next.js loads the [editor](src/features/profile/editor.tsx) on its own route. Its navigation link disables prefetching.
 - [Shared layout and feedback](src/components/) provide the workspace shell and loading primitives. Tailwind utilities live with the components. [Global CSS](src/app/globals.css) contains the Tailwind entry, tokens and document defaults.
 - Route skeletons reserve space during loading. Suspense boundaries separate a new result set from its preview. Errors show **Try again** without backend details. Missing pages, inactive vacancies and an absent profile have recovery links. A signed-out visitor gets the sign-in screen.
 
 ## Review vacancies
 
 **Vacancies** loads up to 12 active jobs per page after the backend filters out explicit occupation, primary stack and experience mismatches, ranked by score by default. Choose **Newest first** to sort by publication date. Enter text and submit to search titles, companies, descriptions and skills. Combine role, level, work format, source and score filters. Changes restart pagination at page one. The URL stores the applied query, page and selected job. Refreshing or navigating back restores that view while the job remains on the page. **Reset** clears the search, filters and sorting. An empty result has a **Clear filters** action.
+
+Open a filter, sort menu or proficiency field with a click, tap or Enter. The check mark identifies the current selection. Navigate with the arrow keys and confirm with Enter. Escape or clicking outside dismisses the menu without changing the selection. Choose the first item to restore the default. Dashboard selections apply immediately. Profile changes stay in the draft until you save.
 
 Choose a card to read its details. The expand icon **Open vacancy page** opens `/jobs/<uuid>` in the same tab. Use the browser’s Back button to restore the search and selection. Bookmark this address or open it from a new email or Telegram alert. After Google sign-in, the backend redirects to the requested vacancy. An invalid link or a vacancy that is inactive or outside the current selection criteria offers a route back to the dashboard. **All vacancies** in the compact preview restores the current list. Dates use Kyiv time and fall back to the first observation when publication time is unknown. Salary bounds retain the source currency. **Original listing** opens a new tab.
 

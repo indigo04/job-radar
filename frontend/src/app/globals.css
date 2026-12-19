@@ -35,26 +35,17 @@
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-bright;
   }
-  button,
-  select {
+  button {
     @apply cursor-pointer disabled:cursor-default disabled:opacity-50;
   }
   button,
   a,
-  select,
   input {
     @apply touch-manipulation motion-safe:transition-colors;
   }
-  select,
   input,
   fieldset {
     @apply min-w-0 max-w-full;
-  }
-  select {
-    @apply text-ellipsis;
-  }
-  option {
-    @apply bg-control text-ink;
   }
   svg {
     @apply size-[1.125rem] shrink-0;

@@ -1,30 +1,31 @@
 import Link from "next/link";
 import { ArrowDownWideNarrow, Search } from "lucide-react";
-import { field, title } from "../../../components/styles";
+import { FilterSelect } from "./filter-select";
+import { title } from "../../../components/styles";
 import { display } from "../format";
 import { filters } from "./query";
 import { SearchForm } from "./search-form";
 import { Wave } from "./wave";
 
-/** Render all choices on the server. Key the controls to reflect history navigation. */
+/** Prepare select labels and values on the server. Key the controls to reflect history navigation. */
 export function Toolbar({ query }: { query: URLSearchParams }) {
   const heading = (
     <div className="my-4 flex items-center justify-between gap-3 wide:mt-6 wide:mb-5">
       <h1 className={title}>Vacancies</h1>
       <Wave />
-      <label className="flex items-center gap-1 text-sm font-medium">
+      <div className="flex min-w-0 items-center gap-2">
         <ArrowDownWideNarrow className="text-bright max-phone:hidden" />
-        <select
+        <FilterSelect
           name="sort"
-          aria-label="Sort by"
-          className="min-h-11"
+          label="Sort by"
           key={query.get("sort")}
-          defaultValue={query.get("sort") ?? ""}
-        >
-          <option value="">Best match</option>
-          <option value="newest">Newest first</option>
-        </select>
-      </label>
+          initial={query.get("sort") ?? ""}
+          options={[
+            { value: null, label: "Best match" },
+            { value: "newest", label: "Newest first" },
+          ]}
+        />
+      </div>
     </div>
   );
   const search = (
@@ -51,23 +52,19 @@ export function Toolbar({ query }: { query: URLSearchParams }) {
   return (
     <SearchForm heading={heading} search={search}>
       {filters.map(([key, label, options]) => (
-        <select
+        <FilterSelect
           key={key + query.get(key)}
-          className={
-            field +
-            " has-[option:checked:not([value=''])]:border-accent/60 has-[option:checked:not([value=''])]:text-bright"
-          }
-          aria-label={label}
           name={key}
-          defaultValue={query.get(key) ?? ""}
-        >
-          <option value="">{label}</option>
-          {options.map((value) => (
-            <option value={value} key={value}>
-              {key === "minScore" ? value + "+ points" : display(value)}
-            </option>
-          ))}
-        </select>
+          label={label}
+          initial={query.get(key) ?? ""}
+          options={[
+            { value: null, label },
+            ...options.map((value) => ({
+              value,
+              label: key === "minScore" ? value + "+ points" : display(value),
+            })),
+          ]}
+        />
       ))}
       <Link
         href="/account"

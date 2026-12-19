@@ -4,7 +4,7 @@ import Form from "next/form";
 import { ListFilter } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-/** Enhance the GET form with immediate selects and a mobile tray. The fields are server children. */
+/** Keep the mobile tray and search clearing independent of each filter. */
 export function SearchForm({
   heading,
   search,
@@ -23,8 +23,9 @@ export function SearchForm({
       onChange={(event) => {
         const input = event.target;
         if (
-          input instanceof HTMLSelectElement ||
-          (input instanceof HTMLInputElement && !input.value)
+          input instanceof HTMLInputElement &&
+          input.type === "search" &&
+          !input.value
         )
           event.currentTarget.requestSubmit();
       }}

@@ -1,7 +1,16 @@
 import { Check, X } from "lucide-react";
-import { field, iconButton } from "../../components/styles";
+import { SelectField } from "../../components/select-field";
+import { iconButton } from "../../components/styles";
 import { skillName, type Skill } from "./types";
 import { memberships, type SkillEntry } from "./skills";
+
+const proficiency = [
+  { value: null, label: "Unspecified" },
+  { value: "basic", label: "Basic" },
+  { value: "intermediate", label: "Intermediate" },
+  { value: "advanced", label: "Advanced" },
+  { value: "expert", label: "Expert" },
+];
 
 /** Level edits apply everywhere. Membership changes only affect the selected roles. */
 export function SkillRow({
@@ -33,21 +42,13 @@ export function SkillRow({
     <div className="grid min-w-0 content-start gap-1 border-t border-edge py-3">
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1 phone:flex phone:gap-2">
         <b className="col-span-full min-w-0 flex-1 font-medium">{name}</b>
-        <select
-          aria-label={name + " level"}
-          className={field}
+        <SelectField
+          label={name + " level"}
+          className="phone:w-40"
           value={typeof skill === "string" ? "" : skill.level}
-          onChange={(event) => {
-            const level = event.target.value;
-            onChange(level ? { name, level } : name);
-          }}
-        >
-          <option value="">Unspecified</option>
-          <option value="basic">Basic</option>
-          <option value="intermediate">Intermediate</option>
-          <option value="advanced">Advanced</option>
-          <option value="expert">Expert</option>
-        </select>
+          options={proficiency}
+          onChange={(level) => onChange(level ? { name, level } : name)}
+        />
         <button
           disabled={protectedSkill}
           title={

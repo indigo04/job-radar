@@ -1,3 +1,4 @@
+import { choose } from "./choose";
 import { expect, test, type Page } from "@playwright/test";
 import { jobs } from "./fixtures.mts";
 import { authenticate } from "./session";
@@ -75,7 +76,38 @@ for (const [width, height] of [
       }
       if (width <= 672)
         await page.getByRole("button", { name: "Filters" }).click();
-      await page.getByLabel("Any score").selectOption("50");
+      const roles = page.getByRole("combobox", { name: "All roles" });
+      await roles.click();
+      const menu = page.getByRole("listbox");
+      await expect(menu).toBeVisible();
+      await expect(menu.getByRole("option", { selected: true })).toHaveText(
+        "All roles",
+      );
+      await expect(roles).toBeInViewport({ ratio: 1 });
+      await menu.getByRole("option", { name: "Frontend" }).hover();
+      // A rotating SVG has a larger bounding box mid-transition. Measure the resting chevron.
+      await roles.evaluate(async (button) => {
+        await Promise.all(
+          button
+            .getAnimations({ subtree: true })
+            .map((animation) => animation.finished),
+        );
+      });
+      const inset = await roles.evaluate(
+        (button) =>
+          button.getBoundingClientRect().right -
+          button.querySelector("svg")!.getBoundingClientRect().right,
+      );
+      expect(inset).toBeGreaterThanOrEqual(12);
+      const bounds = (await menu.boundingBox())!;
+      expect(bounds.x).toBeGreaterThanOrEqual(0);
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+      expect(bounds.y).toBeGreaterThanOrEqual(0);
+      expect(bounds.y + bounds.height).toBeLessThanOrEqual(height);
+      await capture("roles");
+      await page.keyboard.press("Escape");
+      await expect(roles).toBeFocused();
+      await choose(page, "Any score", "50+ points");
       await expect(page).toHaveURL(/minScore=50/);
       await expect(cards).toHaveCount(jobs.length);
       await checkWidth(page);
@@ -106,7 +138,7 @@ for (const [width, height] of [
       await expect(page).toHaveURL(selectedUrl);
       await expect(open).toBeVisible();
       await page.getByRole("link", { name: "Profile" }).click();
-      await page.getByLabel("Codex level").selectOption("expert");
+      await choose(page, "Codex level", "Expert");
       await expect(page.getByText("Unsaved changes")).toBeVisible();
       await capture("profile");
       expect(errors).toEqual([]);

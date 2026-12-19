@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { choose } from "./choose";
 import { fireEvent, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { Toolbar } from "../src/features/vacancies/filters/toolbar";
@@ -32,9 +33,9 @@ it("submits filter changes and search clearing but waits for Enter during typing
   fireEvent.change(search, { target: { value: "React" } });
   expect(submit).not.toHaveBeenCalled();
   fireEvent.change(search, { target: { value: "" } });
-  fireEvent.change(screen.getByLabelText("Any score"), {
-    target: { value: "50" },
-  });
+  choose("Any score", "50+ points");
+  const form = screen.getByRole("search") as HTMLFormElement;
+  expect(new FormData(form).get("minScore")).toBe("50");
   expect(submit).toHaveBeenCalledTimes(2);
   fireEvent.click(toggle);
   expect(toggle.getAttribute("aria-expanded")).toBe("false");
@@ -42,8 +43,8 @@ it("submits filter changes and search clearing but waits for Enter during typing
     <Toolbar query={new URLSearchParams("sort=newest&q=Vue&minScore=60")} />,
   );
   expect(screen.getByDisplayValue("Vue")).toBeTruthy();
-  expect(screen.getByDisplayValue("60+ points")).toBeTruthy();
-  expect(screen.getByDisplayValue("Newest first")).toBeTruthy();
+  expect(screen.getByText("60+ points")).toBeTruthy();
+  expect(screen.getByText("Newest first")).toBeTruthy();
 });
 
 it.each([ErrorPage, AccountError, VacancyError])(

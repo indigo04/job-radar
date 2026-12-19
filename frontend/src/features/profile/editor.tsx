@@ -1,6 +1,7 @@
 "use client";
 
-import { field, panel, primary } from "../../components/styles";
+import { SelectField } from "../../components/select-field";
+import { panel, primary } from "../../components/styles";
 import { AddSkill } from "./add-skill";
 import { SkillRow } from "./skill-row";
 import type { ProfileSnapshot } from "./types";
@@ -54,21 +55,19 @@ export function Editor({
           " col-span-full grid grid-cols-1 gap-4 p-3 phone:p-4 split:grid-cols-[auto_minmax(0,1fr)] split:p-6"
         }
       >
-        <label className="flex items-center gap-2 font-medium">
+        <div className="flex min-w-0 items-center gap-2 font-medium">
           Skills for
-          <select
-            className={field + " flex-1"}
+          <SelectField
+            label="Skills for"
+            className="flex-1"
             value={track}
-            onChange={(event) => setTrack(event.target.value)}
-          >
-            <option value="">All roles</option>
-            {roles.map((role) => (
-              <option key={role} value={role}>
-                {labels[role]}
-              </option>
-            ))}
-          </select>
-        </label>
+            onChange={setTrack}
+            options={[
+              { value: null, label: "All roles" },
+              ...roles.map((value) => ({ value, label: labels[value] })),
+            ]}
+          />
+        </div>
         <AddSkill key={track} add={add} />
         <p className="col-span-full text-sm text-muted">
           <strong className="text-ink">{visible.length} skills</strong> · One

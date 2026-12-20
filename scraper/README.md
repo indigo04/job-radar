@@ -15,6 +15,10 @@ Use the [installation and recovery guide](../deploy/README.md#automatic-collecti
 
 The local tick checks each 20-minute time window. Both normal checks and the fallback skip successes younger than 15 minutes. Failed or unfinished attempts get a 15-minute cooldown. The local tick also backs off for 15 minutes after a feed failure, during which the fallback can still use the full adapter. Feed hints never enter the database. A full run still validates source enablement, acquires a lease, renews it and confirms persistence. A skip is a normal scheduled outcome. A failed or partial import exits nonzero. Scheduling alone does not enable notifications.
 
+### Optional external clock
+
+Run `npm run build:timer` to bundle the isolated [Neon trigger handler](src/timer/index.ts) into `dist/timer/index.mjs`. This build uses esbuild and the Neon trigger SDK from the development dependencies. The Mac and GitHub CLI processes never import the timer. Follow the [external timer guide](../deploy/README.md#external-timer) for the dispatch secret and schedule. Do not add the dispatch token to the scraper environment.
+
 ## Project setup
 
 Use `npm ci` from `scraper/` for offline development. For end-to-end collection, follow the [local setup](../README.md#run-locally).

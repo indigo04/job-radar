@@ -24,7 +24,8 @@
     "diagnostics:live": "node dist/diagnostics/live-diagnostics.js",
     "validate:pipeline": "node scripts/validate-scraper-pipeline.mjs",
     "validate:backend-api-contract": "node scripts/validate-backend-api-contract.mjs",
-    "validate:backend-api-integration": "node --env-file=../backend/.env scripts/validate-backend-api-integration.mjs"
+    "validate:backend-api-integration": "node --env-file=../backend/.env scripts/validate-backend-api-integration.mjs",
+    "build:timer": "esbuild src/timer/index.ts --bundle --platform=node --target=node24 --format=esm --outfile=dist/timer/index.mjs"
   },
   "dependencies": {
     "@nestjs/axios": "^12.0.2",
@@ -40,6 +41,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@neon/functions": "0.11.0",
     "@nestjs/cli": "^12.0.0",
     "@nestjs/mau": "^0.2.6",
     "@nestjs/schematics": "^12.0.0",
@@ -48,6 +50,7 @@
     "@types/node": "^24.0.0",
     "@types/supertest": "^7.0.0",
     "@vitest/coverage-v8": "^4.1.2",
+    "esbuild": "0.28.2",
     "oxlint": "^1.58.0",
     "oxlint-tsgolint": "^7.0.2001",
     "prettier": "^3.4.2",

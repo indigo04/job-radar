@@ -477,6 +477,7 @@ export const leaseAcquisitionResultSchema = z
     leaseExpiresAt: timestampSchema,
 
     heartbeatIntervalSeconds: heartbeatIntervalSchema,
+    recentExternalIds: z.array(z.string().min(1)).max(5000).optional(),
 
     replayed: z.boolean(),
   })

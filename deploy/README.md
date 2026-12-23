@@ -91,16 +91,33 @@ node --env-file=.env.production dist/main.js once DJINNI DOU
 5. Configure [Resend and/or Telegram](../backend/README.md#owner-notifications) in Railway, then set `NOTIFICATIONS_ENABLED=true` in the service variables and deploy. Check provider requirements before opting in. Alerts apply to new eligible jobs at **50 or above**. Verify delivery on the next qualifying vacancy. Optional [Observe](../README.md#optional-telemetry) credentials belong only on the backend.
 6. Enable the two independent schedules below. Avoid running the standalone timer alongside them.
 
+### Activate Robota.ua
+
+1. Deploy the backend with the initial notification guard and updated lease response. Verify the live revision before enabling the source. Existing seed rows keep their enablement on redeploy.
+2. Include `ROBOTA_UA` in the scraper allowlist on both runners. Check the private environment and the workflow separately. The registry remains authoritative.
+3. For a fresh installation, verify there are no Robota.ua jobs, prior successes or active leases. Enable only the seeded row in PostgreSQL.
+
+```sql
+UPDATE sources AS s SET "isEnabled" = true, "updatedAt" = CURRENT_TIMESTAMP
+WHERE name = 'ROBOTA_UA' AND NOT "isEnabled" AND "lastSuccessAt" IS NULL
+  AND NOT EXISTS (SELECT 1 FROM jobs WHERE "sourceId" = s.id)
+  AND NOT EXISTS (SELECT 1 FROM scrape_runs WHERE "sourceId" = s.id AND status = 'RUNNING')
+RETURNING name, "isEnabled";
+```
+
+4. From the built scraper directory, run `node --env-file=.env.production dist/main.js once ROBOTA_UA` or let the next scheduled run acquire the lease. Confirm a successful run, scored jobs and no notification rows for this initial inventory. Keep the existing channels enabled. Until the first success, partial imports are silent too. Disabling and re-enabling the source preserves its history.
+5. Check that subsequent runs still search all keywords. Zero fetched details is normal when every result was recently observed. To stop collection, disable the source in the registry.
+
 ## Automatic collection
 
-Use the private production environment from section 5 with `SCRAPER_ENABLED_SOURCES=DJINNI,DOU` and the built-in scheduler **off**. Each invocation exits. Keep notifications off until delivery is configured and tested.
+Use the private production environment from section 5 with `SCRAPER_ENABLED_SOURCES=DJINNI,DOU,ROBOTA_UA` and the built-in scheduler **off**. Each invocation exits. Keep notifications off until delivery is configured and tested.
 
 | Executor | Schedule | Behavior |
 | --- | --- | --- |
-| macOS user LaunchAgent | Login, then minutes 02, 07, 12, …, 57 | Poll public RSS. A new ID can trigger an early refresh for one source. Check both sources in every 20-minute window. |
+| macOS user LaunchAgent | Login, then minutes 02, 07, 12, …, 57 | Poll public RSS. A new ID can trigger an early refresh for one source. Check all enabled sources in every 20-minute window. Robota.ua uses API searches only. |
 | [GitHub Actions](../.github/workflows/scraper-fallback.yml) | Minutes 05, 25 and 45 UTC or manual dispatch on main | Build, test and publish any missing dashboard updates. Skip sources with a success or outstanding attempt in the last 15 minutes. |
 
-Both use the backend registry, per-source leases and idempotent ingestion. See the [CLI guide](../scraper/README.md#automatic-collection) for timing, signal limitations and failure handling. The schedules are targets. RSS publication, device sleep, network latency and runner queues affect actual freshness. Each full cycle makes up to 5 Djinni requests and 28 DOU requests before retries. Keep the two-second provider delay. Check for rate limits and monitor Railway usage and [Neon compute](https://neon.com/docs/introduction/plans). Checking PostgreSQL every five minutes can prevent suspension even when there are no new jobs.
+Both use the backend registry, per-source leases and idempotent ingestion. See the [CLI guide](../scraper/README.md#automatic-collection) for timing, signal limitations and failure handling. The schedules are targets. RSS publication, device sleep, network latency and runner queues affect actual freshness. Each full cycle makes up to 5 Djinni requests and 28 DOU requests before retries. Robota.ua adds one request per search page and one per unique developer listing that needs fresh details. Keep the two-second provider delay. Check for rate limits and monitor Railway usage and [Neon compute](https://neon.com/docs/introduction/plans). Checking PostgreSQL every five minutes can prevent suspension even when there are no new jobs.
 
 ### Install on macOS
 

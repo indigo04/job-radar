@@ -54,6 +54,22 @@ afterEach(() => {
 });
 
 describe('Feed-triggered local collection', () => {
+  it('checks Robota.ua on regular ticks without reading an unrelated RSS feed', async () => {
+    const source = JobSource.ROBOTA_UA;
+    expect(await local(source)).toBe(true);
+    advance(5);
+    expect(await local(source)).toBe(true);
+    expect(scraper.execute).toHaveBeenCalledOnce();
+    advance(15);
+    expect(await local(source)).toBe(true);
+    expect(scraper.execute).toHaveBeenCalledTimes(2);
+    expect(scraper.execute).toHaveBeenCalledWith({
+      sources: [source],
+      trigger: 'LOCAL',
+      minimumAgeMinutes: 15,
+    });
+    expect(http.getXml).not.toHaveBeenCalled();
+  });
   it('filters only the DOU hint and normalizes links independently of tracking parameters', async () => {
     http.getXml.mockResolvedValueOnce(
       '<rss><channel><item><title>Sales</title><link>/vacancies/42/</link></item><item><title>Full-stack engineer</title><link>/vacancies/23/?ts=10</link></item><item><title>Next.js</title><link>broken</link></item></channel></rss>',

@@ -336,6 +336,20 @@ describe('Backend API response schemas', () => {
   });
 
   it('accepts lease acquisition response', () => {
+    const incremental = {
+      ...acquisitionResponse,
+      source: 'ROBOTA_UA',
+      recentExternalIds: ['42'],
+    };
+    expect(leaseAcquisitionResultSchema.parse(incremental)).toEqual(
+      incremental,
+    );
+    expect(
+      leaseAcquisitionResultSchema.safeParse({
+        ...incremental,
+        recentExternalIds: [42],
+      }).success,
+    ).toBe(false);
     expect(leaseAcquisitionResultSchema.parse(acquisitionResponse)).toEqual(
       acquisitionResponse,
     );

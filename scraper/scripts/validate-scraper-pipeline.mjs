@@ -332,12 +332,12 @@ try {
 
   assert.equal(config.getConfig().schedulerEnabled, false);
 
-  assert.deepStrictEqual(registry.getSources(), SOURCES);
+  assert.deepStrictEqual(registry.getSources(), [...SOURCES, JobSource.ROBOTA_UA]);
 
-  // Ensure that every registered adapter
+  // Ensure that every enabled fixture adapter
   // receives an offline fetch implementation.
 
-  for (const source of registry.getSources()) {
+  for (const source of SOURCES) {
     const adapter = getAdapter(registry, source);
 
     assert.equal(typeof adapter.fetchJobs, 'function');
@@ -527,7 +527,7 @@ try {
 
     assert.equal(item.status, 'SKIPPED');
 
-    assert.equal(item.skipReason, 'NOT_REGISTERED');
+    assert.equal(item.skipReason, item.source === JobSource.ROBOTA_UA ? 'DISABLED' : 'NOT_REGISTERED');
   }
 
   for (const source of SOURCES) {

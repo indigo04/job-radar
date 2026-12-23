@@ -17,5 +17,8 @@ export interface LeaseAcquisitionResult {
 
   readonly heartbeatIntervalSeconds: number;
 
+  /** Active details fetched recently for the same provider. Omitted on manual refreshes. */
+  readonly recentExternalIds?: string[];
+
   readonly replayed: boolean;
 }

@@ -27,6 +27,7 @@ import {
   DOU_RAW_JOB_FIXTURE as raw,
 } from './dou/dou.fixture.js';
 import { JobicoAdapter } from './jobico/jobico.adapter.js';
+import { RobotaAdapter } from './robota/robota.adapter.js';
 import { JobicoParser } from './jobico/jobico.parser.js';
 import { jobicoRawJobSchema } from './jobico/jobico.schema.js';
 
@@ -51,6 +52,7 @@ describe('Offline collection through the adapter registry', () => {
           duplicate,
           duplicate as unknown as DouAdapter,
           app.get(JobicoAdapter),
+          app.get(RobotaAdapter),
         ),
     ).toThrow('Duplicate adapter registration');
   });
@@ -100,13 +102,11 @@ describe('Offline collection through the adapter registry', () => {
     ['INTERNSHIP', 'INTERNSHIP', 'USD'],
   ])('maps %s and monthly pay', (employmentType, expected, currency) => {
     expect(
-      app
-        .get(DjinniAdapter)
-        .normalizeJob({
-          ...posting,
-          employmentType,
-          baseSalary: { currency, value: { minValue: 300, unitText: 'MONTH' } },
-        }),
+      app.get(DjinniAdapter).normalizeJob({
+        ...posting,
+        employmentType,
+        baseSalary: { currency, value: { minValue: 300, unitText: 'MONTH' } },
+      }),
     ).toMatchObject({ employmentType: expected, currency, salaryMin: 300 });
   });
   it('joins complete searches, reports partial pairs and deduplicates across queries', async () => {

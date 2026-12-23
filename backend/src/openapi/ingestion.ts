@@ -48,7 +48,19 @@ export const ingestionSchemas = {
   AcquireRequest: schema(acquireScrapeRunSchema),
   HeartbeatRequest: schema(heartbeatScrapeRunSchema),
   CompleteRequest: schema(completeScrapeRunSchema),
-  Lease: schema(z.strictObject({ ...attempt, ...renewal })),
+  Lease: schema(
+    z.strictObject({
+      ...attempt,
+      ...renewal,
+      recentExternalIds: z
+        .array(z.string().min(1))
+        .max(5000)
+        .optional()
+        .describe(
+          'Scheduled Robota.ua runs can skip detail requests for these active IDs observed within six hours.',
+        ),
+    }),
+  ),
   Renewal: schema(z.strictObject(renewal)),
   Receipt: schema(
     z.strictObject({

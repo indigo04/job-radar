@@ -66,6 +66,25 @@ function setup() {
   };
 }
 describe('Job and skill persistence', () => {
+  it.each([null, now])(
+    'scores Robota.ua but alerts only after a prior success (%s)',
+    async (lastSuccessAt) => {
+      const { combined, tx, records, enqueue, scoreObserved } = setup();
+      const provider = { id: 's', name: 'ROBOTA_UA', lastSuccessAt } as const;
+      records.findMany.mockResolvedValueOnce([]);
+      const result = await combined.persist(
+        tx,
+        provider,
+        [{ ...job, source: provider.name }],
+        now,
+      );
+      expect(result.jobsCreated).toBe(1);
+      expect(scoreObserved).toHaveBeenCalledWith(tx, provider.id, ['1']);
+      if (lastSuccessAt)
+        expect(enqueue).toHaveBeenCalledWith(tx, provider, ['1']);
+      else expect(enqueue).not.toHaveBeenCalled();
+    },
+  );
   it('separates created, modified and unchanged snapshots and preserves firstSeenAt', async () => {
     const { jobs, tx, records } = setup();
     records.findMany.mockResolvedValue([

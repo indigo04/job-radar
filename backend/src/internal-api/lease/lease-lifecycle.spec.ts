@@ -87,6 +87,7 @@ function fixture(
         .mockImplementation(async ({ data }) => ({ ...run, ...data })),
       create: vi.fn().mockResolvedValue(run),
     },
+    job: { findMany: vi.fn().mockResolvedValue([{ externalId: '42' }]) },
     source: { update: vi.fn() },
   };
   const transaction = vi.fn(
@@ -121,6 +122,7 @@ function fixture(
     transaction,
     wake,
     persist,
+    leases,
     acquire: () => leases.acquire(input),
     heartbeat: () => leases.heartbeat('r', input),
     complete: (payload = completion) => ingestion.complete('r', payload),
@@ -137,6 +139,39 @@ describe('Database clock and source lease', () => {
     await expect(
       readDatabaseTime({ $queryRaw: vi.fn().mockResolvedValue(rows) }),
     ).rejects.toThrow('Invalid PostgreSQL clock');
+  });
+  it.each(['LOCAL', 'GITHUB_ACTIONS'] as const)(
+    'scopes recent Robota.ua IDs to the acquired source and original start for %s',
+    async (trigger) => {
+      const active = { ...run, trigger };
+      for (const row of [null, active]) {
+        const { tx, leases } = fixture(row);
+        tx.scrapeRun.create.mockResolvedValue(active);
+        const lease = await leases.acquire({
+          ...input,
+          source: 'ROBOTA_UA',
+          trigger,
+        });
+        expect(lease.recentExternalIds).toEqual(['42']);
+        expect(tx.job.findMany).toHaveBeenCalledWith({
+          where: {
+            sourceId: 's',
+            isActive: true,
+            lastSeenAt: { gt: later(-21610) },
+          },
+          select: { externalId: true },
+          orderBy: { externalId: 'asc' },
+          take: 5000,
+        });
+      }
+    },
+  );
+  it('forces a complete manual Robota.ua refresh', async () => {
+    const { tx, leases } = fixture();
+    expect(
+      await leases.acquire({ ...input, source: 'ROBOTA_UA' }),
+    ).not.toHaveProperty('recentExternalIds');
+    expect(tx.job.findMany).not.toHaveBeenCalled();
   });
   it('acquires a new lease after closing the expired owner', async () => {
     const { tx, acquire } = fixture(null);

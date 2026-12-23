@@ -12,7 +12,9 @@ import type { ScrapeTrigger } from '../types/scrape-options.js';
 import type { SourceSkipReason } from '../types/source-execution-result.js';
 import { failedExecution } from './scrape-execution-error.js';
 
-type Collect = () => Promise<CompletableSourceExecution>;
+type Collect = (
+  recentExternalIds?: readonly string[],
+) => Promise<CompletableSourceExecution>;
 
 /** Share the registry until a scheduled collection could have made its snapshot stale. */
 export class BackendScrapeRun {
@@ -143,7 +145,7 @@ export class BackendScrapeRun {
     let timer = setTimeout(renew, lease.heartbeatIntervalSeconds * 1000);
     let result;
     try {
-      result = await collect();
+      result = await collect(lease.recentExternalIds);
     } finally {
       stopped = true;
       clearTimeout(timer);

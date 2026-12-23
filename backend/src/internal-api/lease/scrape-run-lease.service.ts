@@ -260,7 +260,7 @@ export class ScrapeRunLeaseService {
             throw acquireRequestInactive();
           }
 
-          return this.toAcquisitionResult(existing, input.source, true);
+          return this.toAcquisitionResult(tx, existing, input.source, true);
         }
 
         // A new acquire request must not overlap
@@ -323,7 +323,7 @@ export class ScrapeRunLeaseService {
           },
         });
 
-        return this.toAcquisitionResult(run, input.source, false);
+        return this.toAcquisitionResult(tx, run, input.source, false);
       },
       {
         isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
@@ -360,16 +360,40 @@ export class ScrapeRunLeaseService {
   }
 
   /** Require an expiry and expose only public lease details to the client. */
-  private toAcquisitionResult(
+  private async toAcquisitionResult(
+    tx: Prisma.TransactionClient,
     run: ScrapeRun,
     source: JobSource,
     replayed: boolean,
-  ): LeaseAcquisitionResult {
+  ): Promise<LeaseAcquisitionResult> {
     if (run.leaseExpiresAt === null) {
       throw new Error('Active run has no lease expiration');
     }
 
+    // Anchor the six-hour window to the run so retries see the same cutoff.
+    // Only scheduled Robota.ua runs need hints. Manual imports always read all details.
+    const hints: Pick<LeaseAcquisitionResult, 'recentExternalIds'> =
+      source === 'ROBOTA_UA' && run.trigger !== 'MANUAL'
+        ? {
+            recentExternalIds: (
+              await tx.job.findMany({
+                where: {
+                  sourceId: run.sourceId,
+                  isActive: true,
+                  lastSeenAt: {
+                    gt: new Date(run.startedAt.getTime() - 6 * 3600_000),
+                  },
+                },
+                select: { externalId: true },
+                orderBy: { externalId: 'asc' },
+                take: 5000,
+              })
+            ).map((job) => job.externalId),
+          }
+        : {};
+
     return {
+      ...hints,
       runId: run.id,
 
       requestId: run.requestId,

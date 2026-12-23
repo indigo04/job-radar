@@ -1,3 +1,5 @@
+import { RobotaAdapter } from './robota/robota.adapter.js';
+import { ListingNormalizer } from './listing.normalizer.js';
 import { Module } from '@nestjs/common';
 
 import { AdapterRegistryService } from './adapter-registry.service.js';
@@ -36,6 +38,8 @@ import { JobicoNormalizer } from './jobico/jobico.normalizer.js';
     DouMerger,
     DouNormalizer,
 
+    ListingNormalizer,
+    RobotaAdapter,
     JobicoAdapter,
     JobicoParser,
     JobicoNormalizer,
@@ -43,6 +47,12 @@ import { JobicoNormalizer } from './jobico/jobico.normalizer.js';
     AdapterRegistryService,
   ],
 
-  exports: [DjinniAdapter, DouAdapter, JobicoAdapter, AdapterRegistryService],
+  exports: [
+    DjinniAdapter,
+    DouAdapter,
+    JobicoAdapter,
+    RobotaAdapter,
+    AdapterRegistryService,
+  ],
 })
 export class AdaptersModule {}

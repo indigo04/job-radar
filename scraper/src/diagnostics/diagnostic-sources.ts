@@ -1,5 +1,10 @@
 /** Providers with a supported diagnostic adapter. */
-export const DIAGNOSTIC_SOURCES = ['djinni', 'dou', 'jobico'] as const;
+export const DIAGNOSTIC_SOURCES = [
+  'djinni',
+  'dou',
+  'jobico',
+  'robota_ua',
+] as const;
 
 /** Lowercase provider identifier accepted by the diagnostics CLI. */
 export type DiagnosticSource = (typeof DIAGNOSTIC_SOURCES)[number];

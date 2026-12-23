@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 
+import { RobotaAdapter } from './robota/robota.adapter.js';
 import { NestFactory } from '@nestjs/core';
 
 import type { INestApplicationContext } from '@nestjs/common';
@@ -37,6 +38,7 @@ describe('AdapterRegistryService', () => {
       JobSource.DJINNI,
       JobSource.DOU,
       JobSource.JOBICO,
+      JobSource.ROBOTA_UA,
     ]);
   });
 
@@ -45,48 +47,48 @@ describe('AdapterRegistryService', () => {
     [JobSource.DOU, true],
     [JobSource.JOBICO, true],
     [JobSource.WORK_UA, false],
-    [JobSource.ROBOTA_UA, false],
+    [JobSource.ROBOTA_UA, true],
   ] as const)('checks registration for %s', (source, expected) => {
     expect(registry.has(source)).toBe(expected);
   });
 
-  it.each([JobSource.DJINNI, JobSource.DOU, JobSource.JOBICO] as const)(
-    'resolves the correct NestJS adapter for %s',
-    (source) => {
-      const expected = {
-        [JobSource.DJINNI]: app.get(DjinniAdapter),
-        [JobSource.DOU]: app.get(DouAdapter),
-        [JobSource.JOBICO]: app.get(JobicoAdapter),
-      };
+  it.each([
+    JobSource.DJINNI,
+    JobSource.DOU,
+    JobSource.JOBICO,
+    JobSource.ROBOTA_UA,
+  ] as const)('resolves the correct NestJS adapter for %s', (source) => {
+    const expected = {
+      [JobSource.DJINNI]: app.get(DjinniAdapter),
+      [JobSource.DOU]: app.get(DouAdapter),
+      [JobSource.JOBICO]: app.get(JobicoAdapter),
+      [JobSource.ROBOTA_UA]: app.get(RobotaAdapter),
+    };
 
-      const result = registry.withAdapter(source, (adapter) => {
-        expect(adapter).toBe(expected[source]);
+    const result = registry.withAdapter(source, (adapter) => {
+      expect(adapter).toBe(expected[source]);
 
-        expect(typeof adapter.fetchJobs).toBe('function');
+      expect(typeof adapter.fetchJobs).toBe('function');
 
-        expect(typeof adapter.normalizeJob).toBe('function');
+      expect(typeof adapter.normalizeJob).toBe('function');
 
-        return adapter.source;
-      });
+      return adapter.source;
+    });
 
-      expect(result).toBe(source);
-    },
-  );
+    expect(result).toBe(source);
+  });
 
-  it.each([JobSource.WORK_UA, JobSource.ROBOTA_UA])(
-    'rejects unregistered source %s',
-    (source) => {
-      const visitor = vi.fn(
-        (adapter: { readonly source: JobSource }) => adapter.source,
-      );
+  it.each([JobSource.WORK_UA])('rejects unregistered source %s', (source) => {
+    const visitor = vi.fn(
+      (adapter: { readonly source: JobSource }) => adapter.source,
+    );
 
-      expect(() => registry.withAdapter(source, visitor)).toThrow(
-        `Adapter is not registered for source: ${source}`,
-      );
+    expect(() => registry.withAdapter(source, visitor)).toThrow(
+      `Adapter is not registered for source: ${source}`,
+    );
 
-      expect(visitor).not.toHaveBeenCalled();
-    },
-  );
+    expect(visitor).not.toHaveBeenCalled();
+  });
 
   it('does not expose mutable internal registrations', () => {
     const sources = registry.getSources();
@@ -97,6 +99,7 @@ describe('AdapterRegistryService', () => {
       JobSource.DJINNI,
       JobSource.DOU,
       JobSource.JOBICO,
+      JobSource.ROBOTA_UA,
     ]);
   });
 

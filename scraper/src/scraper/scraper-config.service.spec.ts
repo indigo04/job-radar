@@ -89,7 +89,7 @@ describe('ScraperConfigService integration', () => {
     }
   });
 
-  it.each([JobSource.WORK_UA, JobSource.ROBOTA_UA])(
+  it.each([JobSource.WORK_UA])(
     'rejects unregistered enabled source %s',
     async (source) => {
       configureEnvironment(source);

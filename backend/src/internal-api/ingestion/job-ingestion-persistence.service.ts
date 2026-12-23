@@ -13,7 +13,8 @@ import { SkillPersistenceService } from './skill-persistence.service.js';
 import type { JobPersistenceResult } from './job-persistence-result.js';
 
 /** Source identity used to scope writes and verify the adapter name. */
-type PersistenceSource = Pick<Source, 'id' | 'name'>;
+type PersistenceSource = Pick<Source, 'id' | 'name'> &
+  Partial<Pick<Source, 'lastSuccessAt'>>;
 
 /** Combine scalar and skill changes without double-counting a job. */
 @Injectable()
@@ -68,11 +69,15 @@ export class JobIngestionPersistenceService {
       jobs.map((job) => job.externalId),
     );
 
-    await this.notifications.enqueue(
-      tx,
-      source,
-      scalarResult.createdExternalIds,
-    );
+    // The locked source still carries the previous success at this point.
+    // Keep Robota.ua's initial inventory silent, including partial attempts.
+    if (source.name !== 'ROBOTA_UA' || source.lastSuccessAt) {
+      await this.notifications.enqueue(
+        tx,
+        source,
+        scalarResult.createdExternalIds,
+      );
+    }
 
     const createdIds = new Set(scalarResult.createdExternalIds);
 

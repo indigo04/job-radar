@@ -1,3 +1,4 @@
+import { RobotaAdapter } from './robota/robota.adapter.js';
 import { Injectable } from '@nestjs/common';
 
 import { JobSource } from '../common/enums/job.enums.js';
@@ -31,10 +32,12 @@ export class AdapterRegistryService {
     djinniAdapter: DjinniAdapter,
     douAdapter: DouAdapter,
     jobicoAdapter: JobicoAdapter,
+    robotaAdapter: RobotaAdapter,
   ) {
     this.register(djinniAdapter);
     this.register(douAdapter);
     this.register(jobicoAdapter);
+    this.register(robotaAdapter);
   }
 
   /** Store one dispatch entry per source and reject conflicting registrations. */

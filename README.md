@@ -22,7 +22,9 @@ The [deployment guide](deploy/README.md) covers Vercel Hobby (Next.js), Railway 
 
 ## What a collection does
 
-Djinni and DOU are enabled on a freshly seeded database. Jobico has an XML adapter and starts disabled. Work.ua and Robota.ua are reserved in the source registry pending a supported way to access their listings.
+Djinni and DOU are enabled on a freshly seeded database. Jobico (XML) and [Robota.ua](scraper/README.md#robotaua) (JSON search and full details) are opt-in. Work.ua remains disabled because the search page challenged direct HTTP requests. No browser or email access is required for collection.
+
+To preview Robota.ua without writing to the backend, run `npm --prefix scraper run diagnostics:live -- robota_ua` after installing dependencies. Follow the [activation guide](deploy/README.md#activate-robotaua) for scheduled collection. The first successful Robota.ua import is scored silently. Later new matches follow the usual notification rules.
 
 For each requested source, the scraper checks local configuration and the backend registry, acquires a lease, and renews it during collection. It submits normalized jobs, counters and per-record issues. The backend uses the source and external ID to identify a vacancy and reports how many were created, updated or unchanged. A repeated completion for the same run and payload returns the original receipt. [Database schema](backend/prisma/schema.prisma) · [Scraper guide](scraper/README.md#run-the-scraper)
 

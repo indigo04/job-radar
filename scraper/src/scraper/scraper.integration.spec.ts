@@ -161,7 +161,7 @@ describe('ScraperService integration', () => {
     expect(api.getSources).not.toHaveBeenCalled();
   });
 
-  it.each([JobSource.WORK_UA, JobSource.ROBOTA_UA])(
+  it.each([JobSource.WORK_UA])(
     'skips unregistered source %s',
     async (source) => {
       const result = await service.executeSource(source);

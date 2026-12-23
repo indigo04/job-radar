@@ -41,7 +41,9 @@ async function watch(
     Math.floor(state.checked / (20 * minute));
   let ok = true;
   try {
-    const ids = await feedSignal(source, http);
+    // Robota.ua has a search API and no feed. Reuse the regular window and lease checks.
+    const ids =
+      source === JobSource.ROBOTA_UA ? [] : await feedSignal(source, http);
     const changed =
       state.checked !== 0 && ids.some((id) => !state.ids.includes(id));
     if (!due && !changed) {
@@ -86,9 +88,14 @@ export async function runTick(
 ) {
   if (
     !sources.length ||
-    sources.some((s) => s !== JobSource.DJINNI && s !== JobSource.DOU)
+    sources.some(
+      (s) =>
+        s !== JobSource.DJINNI &&
+        s !== JobSource.DOU &&
+        s !== JobSource.ROBOTA_UA,
+    )
   )
-    throw new Error('Configure DJINNI or DOU for scheduled ticks');
+    throw new Error('Configure DJINNI, DOU or ROBOTA_UA for scheduled ticks');
   if (mode === 'FALLBACK') {
     const run = await scraper.execute({
       sources,

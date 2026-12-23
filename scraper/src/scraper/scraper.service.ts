@@ -59,6 +59,7 @@ function createExecutionTimer() {
  */
 export async function executeSourceAdapter<TRawJob>(
   adapter: JobSourceAdapter<TRawJob>,
+  recentExternalIds?: readonly string[],
 ): Promise<CompletableSourceExecution> {
   const finish = createExecutionTimer();
 
@@ -78,7 +79,7 @@ export async function executeSourceAdapter<TRawJob>(
   // 1. Fetch.
 
   try {
-    rawJobs = await adapter.fetchJobs();
+    rawJobs = await adapter.fetchJobs(recentExternalIds);
 
     if (!Array.isArray(rawJobs)) {
       throw new InvalidRawCollectionError();
@@ -258,9 +259,12 @@ export class SourceExecutorService {
   }
 
   /** Dispatch a locally eligible source after the backend grants ownership. */
-  async executeSource(source: JobSource): Promise<CompletableSourceExecution> {
+  async executeSource(
+    source: JobSource,
+    recentExternalIds?: readonly string[],
+  ): Promise<CompletableSourceExecution> {
     return this.registry.withAdapter(source, (adapter) =>
-      executeSourceAdapter(adapter),
+      executeSourceAdapter(adapter, recentExternalIds),
     );
   }
 }
@@ -396,7 +400,7 @@ export class ScraperService {
     try {
       const outcome =
         this.sourceExecutor.getSkipReason(source) ??
-        (await backend.execute(source, () => this.collect(source)));
+        (await backend.execute(source, (ids) => this.collect(source, ids)));
       return typeof outcome === 'string'
         ? createSkippedResult(source, outcome)
         : outcome;
@@ -415,10 +419,14 @@ export class ScraperService {
   /** Convert unexpected adapter and invariant failures into a terminal lease result. */
   private async collect(
     source: JobSource,
+    recentExternalIds?: readonly string[],
   ): Promise<CompletableSourceExecution> {
     const finish = createExecutionTimer();
     try {
-      const result = await this.sourceExecutor.executeSource(source);
+      const result = await this.sourceExecutor.executeSource(
+        source,
+        recentExternalIds,
+      );
       assertSourceExecutionResult(result, source);
       return result;
     } catch (error) {

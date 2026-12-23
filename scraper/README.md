@@ -1,16 +1,26 @@
 # JobRadar scraper
 
-The standalone NestJS CLI collects vacancies from Djinni, DOU and Jobico, normalizes them and submits them to the [JobRadar API](../backend/README.md) under a per-source lease.
+The standalone NestJS CLI collects vacancies from Djinni, DOU, Robota.ua and Jobico, normalizes them and submits them to the [JobRadar API](../backend/README.md) under a per-source lease.
 
 ## MacBook collection for the hosted dashboard
 
 Follow the [deployment guide](../deploy/README.md) and use the [hosted environment template](../deploy/scraper.env.example). From this directory, build with `npm run build` and run `node --env-file=.env.production dist/main.js plan` before switching to `once` or enabling the automatic runners. Use the backend's HTTPS Railway public address and shared ingestion key. Keep the database, Google, Observe and notification credentials on the backend. The longer API timeouts allow for a sleeping instance.
 
+## Robota.ua
+
+The opt-in adapter reads JSON from `https://api.rabota.ua/vacancy/search` and `https://api.rabota.ua/vacancy/?id=…`. These endpoints are unversioned. It searches for frontend, fullstack, React, Node.js, TypeScript, JavaScript, Web3, Solidity and blockchain. It selects developer titles, deduplicates numeric IDs across keywords and loads full active descriptions. The dashboard links to the original Robota.ua posting. Dedicated contact and tracking fields are discarded. Text in a public description can still include contact details.
+
+- Run `npm run diagnostics:live -- robota_ua` from this directory to inspect local snapshots without contacting the backend. Keep snapshots private. Replay with `npm run diagnostics:offline -- diagnostics/<directory> robota_ua`.
+- Add `ROBOTA_UA` to `SCRAPER_ENABLED_SOURCES` and [enable the registry row](../deploy/README.md#activate-robotaua). Use `node dist/main.js once ROBOTA_UA` for a complete manual refresh. The first import scores jobs without sending historical alerts.
+- Each keyword uses pages of 50 results with a ten-page safety limit. Requests are sequential with a two-second delay and a 2 MiB response limit. An incomplete search, invalid detail response or exhausted retry fails the run. Inactive postings and detail HTTP 404s are skipped.
+- Salary fields are interpreted as UAH. Zero means undisclosed. Dates without an offset are treated as Kyiv local time. Work format and workload use named attributes and description evidence.
+- Both scheduled runners always search for new IDs. For Robota.ua, the backend lease can include up to 5,000 active IDs observed in the previous six hours. Only those detail requests are skipped. An edit may therefore take six hours plus the next check to appear. Counts reflect downloaded listings. Missing hints cause a complete refresh.
+
 ## Automatic collection
 
-Use the [installation and recovery guide](../deploy/README.md#automatic-collection). These one-shot commands support DJINNI and DOU. Neither starts the long-running scheduler or uses its interval.
+Use the [installation and recovery guide](../deploy/README.md#automatic-collection). These one-shot commands support DJINNI, DOU and ROBOTA_UA. Neither starts the long-running scheduler or uses its interval.
 
-- `node --env-file=.env.production dist/main.js watch` is the local LaunchAgent tick. It reads the public filtered Djinni RSS and DOU remote feed. New Djinni IDs or new DOU IDs with likely developer titles trigger the corresponding full adapter after a three-minute freshness guard. Other DOU titles and edits are picked up by the regular searches. Feed order alone has no effect. The private working directory holds only IDs and timing in `.jobradar-*.json` checkpoints. A missing checkpoint prompts a regular check.
+- `node --env-file=.env.production dist/main.js watch` is the local LaunchAgent tick. It reads the public filtered Djinni RSS and DOU remote feed. New Djinni IDs or new DOU IDs with likely developer titles trigger the corresponding full adapter after a three-minute freshness guard. Other DOU titles and edits are picked up by the regular searches. Feed order alone has no effect. Robota.ua has no RSS trigger and uses only the regular window. The private working directory holds only IDs and timing in `.jobradar-*.json` checkpoints. A missing checkpoint prompts a regular check.
 - `node --env-file=.env.production dist/main.js fallback` checks the API directly. It works independently of the Mac, RSS and local files. Run it only when testing the GitHub fallback. It can write real data.
 
 The local tick checks each 20-minute time window. Both normal checks and the fallback skip successes younger than 15 minutes. Failed or unfinished attempts get a 15-minute cooldown. The local tick also backs off for 15 minutes after a feed failure, during which the fallback can still use the full adapter. Feed hints never enter the database. A full run still validates source enablement, acquires a lease, renews it and confirms persistence. A skip is a normal scheduled outcome. A failed or partial import exits nonzero. Scheduling alone does not enable notifications.

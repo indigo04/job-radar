@@ -11,6 +11,7 @@ export interface LockedRunSource {
   readonly id: string;
   readonly name: JobSource;
   readonly isEnabled: boolean;
+  readonly lastSuccessAt: Date | null;
 }
 
 /** Lock the parent source before rereading run state. Reject unknown runs. */
@@ -22,7 +23,8 @@ export async function lockSourceForRun(
     SELECT
       s."id",
       s."name"::text AS "name",
-      s."isEnabled"
+      s."isEnabled",
+      s."lastSuccessAt"
     FROM public.sources AS s
     INNER JOIN public.scrape_runs AS r
       ON r."sourceId" = s."id"

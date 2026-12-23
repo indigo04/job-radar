@@ -2,7 +2,7 @@ import Link from "next/link";
 import { panel } from "../../../components/styles";
 import { CompanyMark } from "../company-mark";
 import { SkillTags } from "../skill-tags";
-import { display, date, salary } from "../format";
+import { display, date, salary, sources } from "../format";
 import type { JobSummary } from "../types";
 
 /** A plain navigation target keeps vacancy selection accessible without a client-side list. */
@@ -41,9 +41,12 @@ export function JobCard({
         {display(job.workFormat)} · {display(job.seniority)} · {salary(job)}
       </span>
       <SkillTags skills={job.skills} limit={3} />
-      <span className="mt-1 flex justify-between font-mono text-xs text-muted">
-        {display(job.source.name)}
-        <span>{date(job)}</span>
+      <span className="mt-1 flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-muted">
+        <span>{sources(job)}</span>
+        <span className="whitespace-nowrap">
+          {job.activityAt && "Updated "}
+          {date(job)}
+        </span>
       </span>
     </Link>
   );

@@ -1,4 +1,4 @@
-import type { JobSummary } from "./types";
+import type { JobSummary, Publication } from "./types";
 const labels: Record<string, string> = {
   DOU: "DOU",
   DJINNI: "Djinni",
@@ -38,14 +38,27 @@ export function salary(job: JobSummary) {
 }
 
 /** Use a stable server time zone when rendering published and first-seen dates. */
-export function date(job: JobSummary) {
-  return new Date(job.publishedAt ?? job.firstSeenAt).toLocaleDateString(
-    "en-GB",
-    {
-      timeZone: "Europe/Kyiv",
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    },
-  );
+export function date(job: JobSummary | Publication) {
+  return new Date(
+    ("activityAt" in job && job.activityAt) ||
+      job.publishedAt ||
+      job.firstSeenAt,
+  ).toLocaleDateString("en-GB", {
+    timeZone: "Europe/Kyiv",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+/** Count reposts without repeating a site name on compact cards. */
+export function sources(job: JobSummary) {
+  if (!job.publications?.length) return display(job.source.name);
+  const counts = new Map<string, number>();
+  for (const { name } of job.publications)
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  return Array.from(
+    counts,
+    ([name, n]) => display(name) + (n > 1 ? " ×" + n : ""),
+  ).join(" · ");
 }

@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { renderToStaticMarkup as html } from "react-dom/server";
 import { job, other, list } from "./fixtures";
 import { salary } from "../src/features/vacancies/format";
+import { JobCard } from "../src/features/vacancies/list/job-card";
 import { JobDetails } from "../src/features/vacancies/detail/job-details";
 import { Pagination } from "../src/features/vacancies/list/pagination";
 import {
@@ -100,4 +101,32 @@ it("keeps filter parameters canonical and selection independent of pagination", 
   expect(last).toContain("page=1");
   expect(last).toContain("disabled");
   expect(last).not.toContain("page=3");
+});
+
+it("keeps every named board link, including same-day reposts and a missing publication date", () => {
+  const publications = ["ROBOTA_UA", "DJINNI", "ROBOTA_UA"].map((name, i) => ({
+    id: String(i),
+    name,
+    url: "https://example.org/apply/" + i,
+    firstSeenAt: job.firstSeenAt,
+    publishedAt: i ? job.publishedAt : null,
+  }));
+  const grouped = { ...job, activityAt: "2026-03-01T23:00:00Z", publications };
+  const output = html(<JobDetails job={grouped} />);
+  expect(output).toContain("Updated 2 Mar 2026");
+  expect(output).toContain("First seen 1 Feb 2026");
+  expect(output).toContain("Published 31 Jan 2026");
+  expect(output).not.toContain("Original listing");
+  expect(output.match(/target="_blank"/gu)).toHaveLength(3);
+  for (const { url } of publications) expect(output).toContain(url);
+  const card = html(
+    <JobCard job={grouped} selected={false} href="/account?job=first" />,
+  );
+  expect(card).toContain("Robota.ua ×2 · Djinni");
+  expect(card).toContain("Updated 2 Mar 2026");
+  expect(
+    html(
+      <JobDetails job={{ ...job, publications: publications.slice(0, 1) }} />,
+    ),
+  ).toContain("Original listing");
 });

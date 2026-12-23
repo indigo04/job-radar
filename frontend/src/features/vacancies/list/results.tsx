@@ -23,7 +23,12 @@ export async function Results({
   const params = new URLSearchParams([["pageSize", "12"], ...query]);
   const page = await readPrivate<JobPage>("/jobs?" + params);
   if (!page) redirect("/");
-  const picked = page.items.find((job) => job.id === selected);
+  // A bookmarked selection may now be a sibling of the newest listing.
+  const picked = page.items.find(
+    (job) =>
+      job.id === selected ||
+      job.publications?.some((posting) => posting.id === selected),
+  );
   const active = picked ?? page.items[0];
   return (
     <>

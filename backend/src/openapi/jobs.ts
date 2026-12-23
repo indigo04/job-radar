@@ -81,6 +81,25 @@ const summary = z.strictObject({
   salaryMax: amount,
   currency: z.enum(Currency).nullable(),
   source: z.strictObject({ name: z.enum(JobSource) }),
+  activityAt: time
+    .nullable()
+    .describe(
+      'Latest publication or discovery across grouped listings. Null for a single listing.',
+    ),
+  publications: z
+    .array(
+      z.strictObject({
+        id: z.uuid(),
+        name: z.enum(JobSource),
+        url: z.url(),
+        publishedAt: time.nullable(),
+        firstSeenAt: time,
+      }),
+    )
+    .min(1)
+    .describe(
+      'All active matching listings, newest discovery first. A source may appear more than once.',
+    ),
   publishedAt: time.nullable(),
   firstSeenAt: time,
   matchScore: score.nullable(),
@@ -130,7 +149,7 @@ export function listVacancies(query: z.ZodObject) {
     ApiOperation({
       summary: 'Search active vacancies',
       description:
-        'Excludes explicit occupation, primary stack and experience mismatches before pagination. Case-insensitive literal search over title, company, description and skills. Filters combine with AND. Score ties use newest publication, first observation and ID. Unscored jobs are included unless minScore is supplied.',
+        'Excludes explicit occupation, primary stack and experience mismatches before pagination. Case-insensitive literal search over title, company, description and skills. Filters combine with AND. One publication must satisfy all filters. Related publications share one item before pagination, with the newest matching posting as representative. Score ties use latest activity, first observation and ID. Unscored jobs are included unless minScore is supplied.',
     }),
     ...Object.entries(fields).map(([name, field]) =>
       ApiQuery({ name, required: false, schema: field }),
@@ -146,7 +165,10 @@ export function listVacancies(query: z.ZodObject) {
 export const vacancy = applyDecorators(
   ApiOperation({ summary: 'Get one active vacancy and its matching evidence' }),
   identifier('Vacancy'),
-  ok('Vacancy', 'Normalized vacancy, original URL and optional assessment.'),
+  ok(
+    'Vacancy',
+    'Requested posting, related application links and optional assessment.',
+  ),
   failure(400, 'Invalid vacancy UUID.'),
   failure(404, 'Vacancy is missing, inactive or outside the development feed.'),
 );

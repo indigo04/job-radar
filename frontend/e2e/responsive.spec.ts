@@ -123,13 +123,25 @@ for (const [width, height] of [
       await cards.first().click();
       const open = page.getByRole("link", { name: "Open vacancy page" });
       await expect(open).toHaveAttribute("href", "/jobs/" + jobs[0].id);
+      await expect(detail.getByText(/Updated 20 Dec 2026/)).toBeVisible();
+      await expect(
+        detail.getByRole("link", { name: /Robota.ua listing/ }),
+      ).toHaveCount(2);
+      await expect(
+        detail.getByRole("link", { name: /Djinni listing/ }),
+      ).toHaveAttribute("href", jobs[0].url);
       await capture("selected");
       const selectedUrl = page.url();
       await open.click();
       await expect(page).toHaveURL("/jobs/" + jobs[0].id);
-      await expect(
-        page.getByRole("link", { name: "Original listing" }),
-      ).toHaveAttribute("target", "_blank");
+      const links = page
+        .getByRole("region", { name: "Application links" })
+        .getByRole("link");
+      await expect(links).toHaveCount(3);
+      for (const [i, posting] of jobs[0].publications!.entries()) {
+        await expect(links.nth(i)).toHaveAttribute("target", "_blank");
+        await expect(links.nth(i)).toHaveAttribute("href", posting.url);
+      }
       await expect(
         page.getByRole("heading", { name: jobs[0].title, level: 1 }),
       ).toBeVisible();

@@ -1,3 +1,4 @@
+import { publicationGroups, ranked, visible } from './publications.js';
 import { vacancies, listVacancies, vacancy } from '../openapi/jobs.js';
 import {
   type ExecutionContext,
@@ -91,12 +92,6 @@ const summary = {
   skills: { select: { name: true }, orderBy: { name: 'asc' } },
 } as const;
 
-// A missing assessment remains readable. Only an explicit mismatch excludes a row.
-// Apply the same condition before pagination, counts and private detail reads.
-const developmentRole: Prisma.JobWhereInput = {
-  matchDetails: { path: ['exclusionReason'], equals: Prisma.AnyNull },
-};
-
 /** Serve the owner's active vacancies and their stored assessments. */
 @vacancies
 @Controller('jobs')
@@ -124,8 +119,6 @@ export class JobsController {
       sort,
     } = parsed.data;
     const where: Prisma.JobWhereInput = {
-      ...developmentRole,
-      isActive: true,
       category,
       seniority,
       workFormat,
@@ -144,55 +137,75 @@ export class JobsController {
         { skills: { some: { name: term } } },
       ];
     }
-    const orderBy: Prisma.JobOrderByWithRelationInput[] = [
-      { publishedAt: { sort: 'desc', nulls: 'last' } },
-      { firstSeenAt: 'desc' },
-      { id: 'asc' },
-    ];
-    if (sort === 'score')
-      orderBy.unshift({ matchScore: { sort: 'desc', nulls: 'last' } });
-    const [rows, total] = await this.db.$transaction(
-      [
-        this.db.job.findMany({
-          where,
+    // Apply filters to individual postings, then count and page whole vacancies.
+    return this.db.$transaction(
+      async (tx) => {
+        const groups = await publicationGroups(tx);
+        const matches = Object.values(where).some(
+          (value) => value !== undefined,
+        )
+          ? new Set(
+              (
+                await tx.job.findMany({
+                  where: { ...visible, ...where },
+                  select: { id: true },
+                })
+              ).map((row) => row.id),
+            )
+          : undefined;
+        const sorted = ranked(groups, matches, sort);
+        const offset = (page - 1) * pageSize;
+        const selected = sorted.slice(offset, offset + pageSize);
+        const rows = await tx.job.findMany({
+          where: { id: { in: selected.map((item) => item.row.id) } },
           select: summary,
-          orderBy,
-          skip: (page - 1) * pageSize,
-          take: pageSize + 1,
-        }),
-        this.db.job.count({ where }),
-      ],
+        });
+        const details = new Map(rows.map((row) => [row.id, row]));
+        return {
+          total: sorted.length,
+          items: selected.map(({ row, activityAt, publications }) => ({
+            ...details.get(row.id)!,
+            activityAt,
+            publications,
+          })),
+          page,
+          pageSize,
+          hasNext: offset + pageSize < sorted.length,
+        };
+      },
       { isolationLevel: 'RepeatableRead' },
     );
-    return {
-      total,
-      items: rows.slice(0, pageSize),
-      page,
-      pageSize,
-      hasNext: rows.length > pageSize,
-    };
   }
 
-  /** Return the description, original URL, normalized fields and saved match explanation. */
+  /** Preserve the requested posting's evidence and include every active application link. */
   @Get(':id')
   @vacancy
   @Header('Cache-Control', 'private, no-store')
   async detail(@Param('id', new ParseUUIDPipe()) id: string) {
-    const row = await this.db.job.findFirst({
-      where: { ...developmentRole, id, isActive: true },
-      select: {
-        ...summary,
-        description: true,
-        url: true,
-        externalId: true,
-        employmentType: true,
-        englishLevel: true,
-        experienceYears: true,
-        lastSeenAt: true,
-        matchDetails: true,
+    return this.db.$transaction(
+      async (tx) => {
+        const row = await tx.job.findFirst({
+          where: { ...visible, id },
+          select: {
+            ...summary,
+            description: true,
+            url: true,
+            externalId: true,
+            employmentType: true,
+            englishLevel: true,
+            experienceYears: true,
+            lastSeenAt: true,
+            matchDetails: true,
+          },
+        });
+        if (!row) throw new NotFoundException('Vacancy not found');
+        const groups = await publicationGroups(tx, id);
+        const { activityAt, publications } = groups.find((group) =>
+          group.members.some((member) => member.id === id),
+        )!;
+        return { ...row, activityAt, publications };
       },
-    });
-    if (!row) throw new NotFoundException('Vacancy not found');
-    return row;
+      { isolationLevel: 'RepeatableRead' },
+    );
   }
 }

@@ -19,6 +19,18 @@ export const jobs: Job[] = [
   ][i],
   workFormat: "REMOTE",
   source: { name: i % 2 ? "DOU" : "DJINNI" },
+  ...(i === 0
+    ? {
+        activityAt: "2026-12-20T12:00Z",
+        publications: ["ROBOTA_UA", "ROBOTA_UA", "DJINNI"].map((name, n) => ({
+          id: "50068f65-6375-4ec1-8c1b-d82088f0cd6" + [7, 6, 0][n],
+          name,
+          url: "https://example.test/jobs/" + [7, 6, 0][n],
+          firstSeenAt: "2026-12-" + [20, 19, 14][n] + "T12:00Z",
+          publishedAt: null,
+        })),
+      }
+    : {}),
   location: "Europe",
   englishLevel: "B1",
   experienceYears: 3,

@@ -5,6 +5,7 @@ import { CompanyMark } from "../company-mark";
 import { SkillTags } from "../skill-tags";
 import { date, display } from "../format";
 import type { Job } from "../types";
+import { ApplicationLinks } from "./application-links";
 import { Facts } from "./facts";
 import { Breakdown } from "./breakdown";
 
@@ -18,6 +19,8 @@ export function JobDetails({
 }) {
   const Title = standalone ? "h1" : "h2";
   const { matchDetails, matchScore } = job;
+  const { publications } = job;
+  const multiple = publications && publications.length > 1;
   const scored = matchDetails?.criteria && matchScore !== null;
   return (
     <>
@@ -29,10 +32,21 @@ export function JobDetails({
           <b className="text-base font-semibold">{job.company}</b>
           <span className="mt-0.5 block text-[.8rem] text-muted">
             {display(job.source.name)} ·{" "}
-            {job.publishedAt ? "Published" : "First seen"} {date(job)}
+            {job.activityAt
+              ? "Updated"
+              : job.publishedAt
+                ? "Published"
+                : "First seen"}{" "}
+            {date(job)}
           </span>
         </div>
-        <div className="flex basis-full items-center gap-2 @min-[28rem]:ml-auto @min-[28rem]:basis-auto">
+        <div
+          className={
+            multiple
+              ? "ml-auto"
+              : "flex basis-full items-center gap-2 @min-[28rem]:ml-auto @min-[28rem]:basis-auto"
+          }
+        >
           {!standalone && (
             <Link
               className={iconButton + " border border-edge bg-control"}
@@ -44,19 +58,22 @@ export function JobDetails({
               <Maximize2 />
             </Link>
           )}
-          <a
-            className={primary + " grow"}
-            href={job.url}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Original listing <ArrowUpRight />
-          </a>
+          {!multiple && (
+            <a
+              className={primary + " grow"}
+              href={job.url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Original listing <ArrowUpRight />
+            </a>
+          )}
         </div>
       </div>
       <Title className="mt-6 mb-4 text-[clamp(1.55rem,4.3cqw,2.2rem)] tracking-[-.04em]">
         {job.title}
       </Title>
+      {multiple && <ApplicationLinks publications={publications} />}
       <Facts job={job} />
       {scored && <Breakdown match={matchDetails} score={matchScore} />}
       {(!scored || standalone) && job.skills.length > 0 && (

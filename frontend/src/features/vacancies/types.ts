@@ -7,12 +7,24 @@ export type Assessment = {
   skills: { skill: string; matched: boolean; priority: string; fit: number }[];
 };
 
+/** A provider can republish the same role under a second ID and application URL. */
+export type Publication = {
+  id: string;
+  name: string;
+  url: string;
+  firstSeenAt: string;
+  publishedAt: string | null;
+};
+
 /** The list omits the description and full match evidence until a detail request. */
 export type JobSummary = {
   id: string;
   title: string;
   company: string;
   source: { name: string };
+  /** Optional during rolling deployments against the original single-listing API. */
+  publications?: Publication[];
+  activityAt?: string | null;
   location: string | null;
   workFormat: string;
   seniority: string;

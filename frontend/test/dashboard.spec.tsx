@@ -60,6 +60,28 @@ async function markup(view: React.ReactElement) {
   return (await new Response(stream).text()).replaceAll("<!-- -->", "");
 }
 
+it("retains the selected card when a newer listing becomes its representative", async () => {
+  const grouped = {
+    ...other,
+    publications: [
+      {
+        id: "earlier",
+        name: "DOU",
+        url: job.url,
+        firstSeenAt: job.firstSeenAt,
+        publishedAt: null,
+      },
+    ],
+  };
+  http
+    .mockResolvedValueOnce(json(owner))
+    .mockResolvedValueOnce(json({ ...list, items: [job, grouped] }))
+    .mockResolvedValueOnce(json(grouped));
+  const view = await markup(await account({ job: "earlier" }));
+  expect(view).toContain("Analyse data");
+  expect(http.mock.calls[2][0]).toBe(api + "/jobs/second");
+});
+
 it("streams the selected preview while forwarding only the secure session to the internal API", async () => {
   const internal = "http://backend.test/api/v1";
   vi.stubEnv("JOBRADAR_INTERNAL_API_URL", internal + "/");

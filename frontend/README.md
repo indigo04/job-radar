@@ -2,6 +2,8 @@
 
 Next.js 16 App Router and React 19 render the owner workspace. Tailwind CSS 4 handles the layout and theme. Base UI powers the [shared select menus](src/components/select-field.tsx) and Lucide provides the icons.
 
+On the dashboard, **Ashby Web3** and **Lever Web3** filter by publishing platform. Filter by **Blockchain** to narrow the role category independently. Each listing retains its employer name and original link.
+
 | Route | Rendering and interaction |
 | --- | --- |
 | `/` | Static Google sign-in entry. |

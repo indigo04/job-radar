@@ -5,6 +5,8 @@ export enum JobSource {
   WORK_UA = 'WORK_UA',
   ROBOTA_UA = 'ROBOTA_UA',
   JOBICO = 'JOBICO',
+  ASHBY_WEB3 = 'ASHBY_WEB3',
+  LEVER_WEB3 = 'LEVER_WEB3',
 }
 
 /** Primary role family used for cross-source filtering. */

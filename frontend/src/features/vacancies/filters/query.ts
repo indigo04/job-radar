@@ -21,7 +21,15 @@ export const filters = [
   [
     "source",
     "All sources",
-    ["DOU", "DJINNI", "JOBICO", "WORK_UA", "ROBOTA_UA"],
+    [
+      "DOU",
+      "DJINNI",
+      "JOBICO",
+      "WORK_UA",
+      "ROBOTA_UA",
+      "ASHBY_WEB3",
+      "LEVER_WEB3",
+    ],
   ],
   ["minScore", "Any score", ["50", "60", "70", "80", "90"]],
 ] as const;

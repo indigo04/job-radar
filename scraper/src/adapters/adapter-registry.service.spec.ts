@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 
+import { AshbyWeb3Adapter, LeverWeb3Adapter } from './web3/web3.adapter.js';
 import { RobotaAdapter } from './robota/robota.adapter.js';
 import { NestFactory } from '@nestjs/core';
 
@@ -39,6 +40,8 @@ describe('AdapterRegistryService', () => {
       JobSource.DOU,
       JobSource.JOBICO,
       JobSource.ROBOTA_UA,
+      JobSource.ASHBY_WEB3,
+      JobSource.LEVER_WEB3,
     ]);
   });
 
@@ -48,6 +51,8 @@ describe('AdapterRegistryService', () => {
     [JobSource.JOBICO, true],
     [JobSource.WORK_UA, false],
     [JobSource.ROBOTA_UA, true],
+    [JobSource.ASHBY_WEB3, true],
+    [JobSource.LEVER_WEB3, true],
   ] as const)('checks registration for %s', (source, expected) => {
     expect(registry.has(source)).toBe(expected);
   });
@@ -57,12 +62,16 @@ describe('AdapterRegistryService', () => {
     JobSource.DOU,
     JobSource.JOBICO,
     JobSource.ROBOTA_UA,
+    JobSource.ASHBY_WEB3,
+    JobSource.LEVER_WEB3,
   ] as const)('resolves the correct NestJS adapter for %s', (source) => {
     const expected = {
       [JobSource.DJINNI]: app.get(DjinniAdapter),
       [JobSource.DOU]: app.get(DouAdapter),
       [JobSource.JOBICO]: app.get(JobicoAdapter),
       [JobSource.ROBOTA_UA]: app.get(RobotaAdapter),
+      [JobSource.ASHBY_WEB3]: app.get(AshbyWeb3Adapter),
+      [JobSource.LEVER_WEB3]: app.get(LeverWeb3Adapter),
     };
 
     const result = registry.withAdapter(source, (adapter) => {
@@ -100,6 +109,8 @@ describe('AdapterRegistryService', () => {
       JobSource.DOU,
       JobSource.JOBICO,
       JobSource.ROBOTA_UA,
+      JobSource.ASHBY_WEB3,
+      JobSource.LEVER_WEB3,
     ]);
   });
 

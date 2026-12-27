@@ -70,8 +70,11 @@ export class JobIngestionPersistenceService {
     );
 
     // The locked source still carries the previous success at this point.
-    // Keep Robota.ua's initial inventory silent, including partial attempts.
-    if (source.name !== 'ROBOTA_UA' || source.lastSuccessAt) {
+    // Keep initial inventories silent, including partial attempts before the first success.
+    if (
+      !['ROBOTA_UA', 'ASHBY_WEB3', 'LEVER_WEB3'].includes(source.name) ||
+      source.lastSuccessAt
+    ) {
       await this.notifications.enqueue(
         tx,
         source,

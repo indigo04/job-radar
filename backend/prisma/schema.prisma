@@ -21,6 +21,8 @@ enum JobSource {
   WORK_UA
   ROBOTA_UA
   JOBICO
+  ASHBY_WEB3
+  LEVER_WEB3
 }
 
 /// Primary engineering discipline of a vacancy.

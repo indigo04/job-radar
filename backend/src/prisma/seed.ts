@@ -34,6 +34,16 @@ async function main() {
       isEnabled: false,
     },
     {
+      name: JobSource.ASHBY_WEB3,
+      baseUrl: 'https://jobs.ashbyhq.com',
+      isEnabled: false,
+    },
+    {
+      name: JobSource.LEVER_WEB3,
+      baseUrl: 'https://jobs.lever.co',
+      isEnabled: false,
+    },
+    {
       name: JobSource.JOBICO,
       baseUrl: 'https://jobico.io',
       isEnabled: false,

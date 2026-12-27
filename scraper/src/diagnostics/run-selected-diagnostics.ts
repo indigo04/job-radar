@@ -19,6 +19,8 @@ const DIAGNOSTIC_SOURCE_MAP: Record<DiagnosticSource, JobSource> = {
   dou: JobSource.DOU,
   jobico: JobSource.JOBICO,
   robota_ua: JobSource.ROBOTA_UA,
+  ashby_web3: JobSource.ASHBY_WEB3,
+  lever_web3: JobSource.LEVER_WEB3,
 };
 
 /** Attempt every selected source and report whether all runs succeeded. */

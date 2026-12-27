@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { renderToStaticMarkup as html } from "react-dom/server";
 import { job, other, list } from "./fixtures";
-import { salary } from "../src/features/vacancies/format";
+import { display, salary } from "../src/features/vacancies/format";
 import { JobCard } from "../src/features/vacancies/list/job-card";
 import { JobDetails } from "../src/features/vacancies/detail/job-details";
 import { Pagination } from "../src/features/vacancies/list/pagination";
@@ -9,6 +9,14 @@ import {
   listQuery,
   accountLink,
 } from "../src/features/vacancies/filters/query";
+it.each([
+  ["ASHBY_WEB3", "Ashby Web3"],
+  ["LEVER_WEB3", "Lever Web3"],
+])("filters and labels %s listings", (source, label) => {
+  expect(listQuery({ source }).get("source")).toBe(source);
+  expect(display(source)).toBe(label);
+});
+
 it("formats missing, single and bounded decimal amounts without assuming a period", () => {
   expect(salary(job)).toBe("1,500–2,400 USD");
   expect(salary({ ...job, salaryMin: null })).toBe("Up to 2,400 USD");

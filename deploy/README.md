@@ -58,7 +58,7 @@ Use the stable Vercel production hostname and the generated public Railway hostn
 
 Leave `JOBS_READ_API_KEY`, `JOBRADAR_DEPLOYMENT`, `MATCHING_PROFILE_PATH` and `PORT` unset. The image sets `NODE_ENV=production`. Railway supplies the port.
 
-5. Review the [deployment configuration](https://docs.railway.com/reference/config-as-code). The [pre-deploy command](https://docs.railway.com/deployments/pre-deploy-command) is `npm run migrate:hosted`. It validates configuration before making changes, applies pending migrations through the direct connection and seeds the five sources through the pool. Existing enablement settings survive. Verify the deploy logs and the `/api/v1` health check.
+5. Review the [deployment configuration](https://docs.railway.com/reference/config-as-code). The [pre-deploy command](https://docs.railway.com/deployments/pre-deploy-command) is `npm run migrate:hosted`. It validates configuration before making changes, applies pending migrations through the direct connection and seeds the seven sources through the pool. Existing enablement settings survive. Verify the deploy logs and the `/api/v1` health check.
 6. On a normal start, the container runs `node dist/main.js`. The first boot initializes `owner_profiles` from the bootstrap value. Keep a valid bootstrap value configured. Edit skills in the dashboard. Later boots preserve the saved row.
 
 ## 4. Configure Vercel
@@ -91,6 +91,22 @@ node --env-file=.env.production dist/main.js once DJINNI DOU
 5. Configure [Resend and/or Telegram](../backend/README.md#owner-notifications) in Railway, then set `NOTIFICATIONS_ENABLED=true` in the service variables and deploy. Check provider requirements before opting in. Alerts apply to new eligible jobs at **50 or above**. Verify delivery on the next qualifying vacancy. Optional [Observe](../README.md#optional-telemetry) credentials belong only on the backend.
 6. Enable the two independent schedules below. Avoid running the standalone timer alongside them.
 
+### Activate Web3 boards
+
+1. Install the updated scraper on both runners before the backend starts returning the new source names. Include `ASHBY_WEB3` and `LEVER_WEB3` in the local and workflow allowlists. Deploy the matching frontend and backend. Verify migration `20261227120000_web3_job_boards` and the two disabled registry rows.
+2. Preview the [public boards](../scraper/README.md#web3-employers). For a fresh activation, enable only sources without an existing inventory, prior success or running lease. Check that the query returns both expected rows.
+
+```sql
+UPDATE sources AS s SET "isEnabled" = true, "updatedAt" = CURRENT_TIMESTAMP
+WHERE name IN ('ASHBY_WEB3', 'LEVER_WEB3') AND NOT "isEnabled" AND "lastSuccessAt" IS NULL
+  AND NOT EXISTS (SELECT 1 FROM jobs WHERE "sourceId" = s.id)
+  AND NOT EXISTS (SELECT 1 FROM scrape_runs WHERE "sourceId" = s.id AND status = 'RUNNING')
+RETURNING name, "isEnabled";
+```
+
+3. From the built scraper, run `node --env-file=.env.production dist/main.js once ASHBY_WEB3 LEVER_WEB3` or wait for the next scheduled sweep. Verify successful runs and scored listings for each board group. Confirm zero notifications for the first inventory, including any partial attempts before its first success.
+4. Check the dashboard filters and original links. Replaying existing IDs must create no alerts. To stop one feed, disable its registry row. Keep the enum values, jobs, success timestamps and delivery history.
+
 ### Activate Robota.ua
 
 1. Deploy the backend with the initial notification guard and updated lease response. Verify the live revision before enabling the source. Existing seed rows keep their enablement on redeploy.
@@ -110,14 +126,14 @@ RETURNING name, "isEnabled";
 
 ## Automatic collection
 
-Use the private production environment from section 5 with `SCRAPER_ENABLED_SOURCES=DJINNI,DOU,ROBOTA_UA` and the built-in scheduler **off**. Each invocation exits. Keep notifications off until delivery is configured and tested.
+Use the private production environment from section 5 with `SCRAPER_ENABLED_SOURCES=DJINNI,DOU,ROBOTA_UA,ASHBY_WEB3,LEVER_WEB3` and the built-in scheduler **off**. Each invocation exits. Keep notifications off until delivery is configured and tested.
 
 | Executor | Schedule | Behavior |
 | --- | --- | --- |
-| macOS user LaunchAgent | Login, then minutes 02, 07, 12, …, 57 | Poll public RSS. A new ID can trigger an early refresh for one source. Check all enabled sources in every 20-minute window. Robota.ua uses API searches only. |
+| macOS user LaunchAgent | Login, then minutes 02, 07, 12, …, 57 | Poll public RSS. A new ID can trigger an early refresh for one source. Check all enabled sources in every 20-minute window. Robota.ua and both Web3 sources use API requests only. |
 | [GitHub Actions](../.github/workflows/scraper-fallback.yml) | Minutes 05, 25 and 45 UTC or manual dispatch on main | Build, test and publish any missing dashboard updates. Skip sources with a success or outstanding attempt in the last 15 minutes. |
 
-Both use the backend registry, per-source leases and idempotent ingestion. See the [CLI guide](../scraper/README.md#automatic-collection) for timing, signal limitations and failure handling. The schedules are targets. RSS publication, device sleep, network latency and runner queues affect actual freshness. Each full cycle makes up to 5 Djinni requests and 28 DOU requests before retries. Robota.ua adds one request per search page and one per unique developer listing that needs fresh details. Keep the two-second provider delay. Check for rate limits and monitor Railway usage and [Neon compute](https://neon.com/docs/introduction/plans). Checking PostgreSQL every five minutes can prevent suspension even when there are no new jobs.
+Both use the backend registry, per-source leases and idempotent ingestion. See the [CLI guide](../scraper/README.md#automatic-collection) for timing, signal limitations and failure handling. The schedules are targets. RSS publication, device sleep, network latency and runner queues affect actual freshness. Each full cycle makes up to 5 Djinni requests and 28 DOU requests before retries. Robota.ua adds one request per search page and one per unique developer listing that needs fresh details. The Web3 feeds add seven Ashby requests and four Lever requests per full cycle before retries. Keep the two-second provider delay. Check for rate limits and monitor Railway usage and [Neon compute](https://neon.com/docs/introduction/plans). Checking PostgreSQL every five minutes can prevent suspension even when there are no new jobs.
 
 ### Install on macOS
 

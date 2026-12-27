@@ -142,7 +142,9 @@ describe('Scraper process lifecycle', () => {
     await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
     expect(console.error).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: expect.stringContaining('DJINNI, DOU or ROBOTA_UA'),
+        message: expect.stringContaining(
+          'DJINNI, DOU, ROBOTA_UA, ASHBY_WEB3 or LEVER_WEB3',
+        ),
       }),
     );
     expect(execute).not.toHaveBeenCalled();

@@ -27,16 +27,18 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 describe('Source administration', () => {
-  it('only updates URLs for existing sources while seeding five defaults', async () => {
+  it('only updates URLs for existing sources while seeding seven defaults', async () => {
     await import('./seed.js');
     await vi.waitFor(() => expect(db.$disconnect).toHaveBeenCalledOnce());
-    expect(db.source.upsert).toHaveBeenCalledTimes(5);
+    expect(db.source.upsert).toHaveBeenCalledTimes(7);
     for (const [name, isEnabled] of Object.entries({
       DOU: true,
       DJINNI: true,
       JOBICO: false,
       WORK_UA: false,
       ROBOTA_UA: false,
+      ASHBY_WEB3: false,
+      LEVER_WEB3: false,
     })) {
       expect(db.source.upsert).toHaveBeenCalledWith({
         where: { name },

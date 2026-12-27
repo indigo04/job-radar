@@ -4,6 +4,8 @@ export const DIAGNOSTIC_SOURCES = [
   'dou',
   'jobico',
   'robota_ua',
+  'ashby_web3',
+  'lever_web3',
 ] as const;
 
 /** Lowercase provider identifier accepted by the diagnostics CLI. */

@@ -95,7 +95,7 @@ test('local stack supports private SSR and preserves edited skills across restar
   assert.equal((await jobs.json()).total, 0);
   const sources = await request(api + '/internal/sources', bearer(env.INTERNAL_API_KEY));
   const registry = (await sources.json()).sources;
-  assert.equal(registry.length, 5);
+  assert.equal(registry.length, 7);
   assert.deepEqual(registry.filter(s => s.isEnabled).map(s => s.name).sort(), ['DJINNI', 'DOU']);
   const plan = compose('run', '--rm', '--no-deps', 'scraper', 'plan');
   assert.match(plan, /networkRequests: false/);
@@ -109,7 +109,7 @@ test('local stack supports private SSR and preserves edited skills across restar
     const app = await NestFactory.createApplicationContext(AppModule, { logger: false });
     try {
       const result = await app.get(BackendApiClientService).getSources();
-      if (result.sources.length !== 5) throw new Error('Incomplete source registry');
+      if (result.sources.length !== 7) throw new Error('Incomplete source registry');
     } finally {
       await app.close();
     }

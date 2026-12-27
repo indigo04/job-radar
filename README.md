@@ -24,6 +24,10 @@ The [deployment guide](deploy/README.md) covers Vercel Hobby (Next.js), Railway 
 
 Djinni and DOU are enabled on a freshly seeded database. Jobico (XML) and [Robota.ua](scraper/README.md#robotaua) (JSON search and full details) are opt-in. Work.ua remains disabled because the search page challenged direct HTTP requests. No browser or email access is required for collection.
 
+Two more opt-in sources cover [Web3 employers](scraper/README.md#web3-employers). Use **Ashby Web3** or **Lever Web3** in the dashboard source filter to see software roles from those employers. Use the Blockchain category for specialized roles. A frontend job at a blockchain company can still be classified as Frontend.
+
+Preview both feeds locally with `npm --prefix scraper run diagnostics:live -- ashby_web3 lever_web3`. This saves snapshots under `scraper/diagnostics/` without writing to the API or sending alerts. Follow the [Web3 activation guide](deploy/README.md#activate-web3-boards) for scheduled imports. Each source starts with a silent inventory. Later new postings use the existing match and notification rules.
+
 To preview Robota.ua without writing to the backend, run `npm --prefix scraper run diagnostics:live -- robota_ua` after installing dependencies. Follow the [activation guide](deploy/README.md#activate-robotaua) for scheduled collection. The first successful Robota.ua import is scored silently. Later new matches follow the usual notification rules.
 
 For each requested source, the scraper checks local configuration and the backend registry, acquires a lease, and renews it during collection. It submits normalized jobs, counters and per-record issues. The backend uses the source and external ID to identify a vacancy and reports how many were created, updated or unchanged. A repeated completion for the same run and payload returns the original receipt. [Database schema](backend/prisma/schema.prisma) · [Scraper guide](scraper/README.md#run-the-scraper)

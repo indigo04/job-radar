@@ -2,6 +2,12 @@
 
 JobRadar's NestJS backend owns the PostgreSQL vacancy store, scraper leases and candidate matching.
 
+## Web3 source registry
+
+Migration `20261227120000_web3_job_boards` extends `JobSource` with `ASHBY_WEB3` and `LEVER_WEB3`. The seed creates disabled rows and preserves existing settings. Each source has its own lease and first-success timestamp. Initial inventories, including partial imports before the first success, are scored without alerts. Subsequent new IDs follow the same notification and publication rules as other sources. Each external ID combines the employer slug and posting UUID. The job URL leads to the employer's original posting.
+
+See [activation and rollback](../deploy/README.md#activate-web3-boards). For profiles requiring remote work or relocation, an office job restricted to applicants already based in a specific country gets zero work-format points and cannot trigger an alert. A remote job with a regional restriction still requires confirmation.
+
 ## API documentation
 
 The backend uses `@nestjs/swagger` to serve [Swagger UI](http://localhost:4000/api/docs) and [OpenAPI 3.0.3 JSON](http://localhost:4000/api/docs/openapi.json). Nest generates the document from the active controllers and the contracts in `src/openapi/`. Request shapes and filter constraints come from the Zod schemas. The UI serves local assets, disables external validation and does not persist bearer credentials.

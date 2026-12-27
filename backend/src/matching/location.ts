@@ -9,8 +9,9 @@ export function locationEligibility(
     /\b(?:no remote|not remote|remote (?:work )?(?:is )?not (?:available|allowed))\b|без віддаленої роботи/iu.test(
       text,
     );
+  // Explicit residency requirements outweigh generic workplace benefits in the footer.
   const localOnly =
-    /local (?:candidates|applicants) only|must (?:already )?(?:reside|live|be based) in|лише місцеві кандидати/iu.test(
+    /local (?:candidates|applicants) only|must (?:already )?(?:reside|live|be based) in|\b(?:candidates|applicants) (?:already )?based in [\p{L}.'-]+(?: [\p{L}.'-]+){0,3} only\b|лише місцеві кандидати/iu.test(
       text,
     );
   const explicitRemote =

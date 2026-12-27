@@ -3,6 +3,8 @@ const labels: Record<string, string> = {
   DOU: "DOU",
   DJINNI: "Djinni",
   JOBICO: "Jobico",
+  ASHBY_WEB3: "Ashby Web3",
+  LEVER_WEB3: "Lever Web3",
   WORK_UA: "Work.ua",
   ROBOTA_UA: "Robota.ua",
   FRONTEND: "Frontend",

@@ -1,3 +1,4 @@
+import { AshbyWeb3Adapter, LeverWeb3Adapter } from './web3/web3.adapter.js';
 import { RobotaAdapter } from './robota/robota.adapter.js';
 import { ListingNormalizer } from './listing.normalizer.js';
 import { Module } from '@nestjs/common';
@@ -40,6 +41,8 @@ import { JobicoNormalizer } from './jobico/jobico.normalizer.js';
 
     ListingNormalizer,
     RobotaAdapter,
+    AshbyWeb3Adapter,
+    LeverWeb3Adapter,
     JobicoAdapter,
     JobicoParser,
     JobicoNormalizer,
@@ -52,6 +55,8 @@ import { JobicoNormalizer } from './jobico/jobico.normalizer.js';
     DouAdapter,
     JobicoAdapter,
     RobotaAdapter,
+    AshbyWeb3Adapter,
+    LeverWeb3Adapter,
     AdapterRegistryService,
   ],
 })

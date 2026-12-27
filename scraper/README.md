@@ -1,10 +1,23 @@
 # JobRadar scraper
 
-The standalone NestJS CLI collects vacancies from Djinni, DOU, Robota.ua and Jobico, normalizes them and submits them to the [JobRadar API](../backend/README.md) under a per-source lease.
+The standalone NestJS CLI collects vacancies from Djinni, DOU, Robota.ua, Jobico and selected Web3 employers, normalizes them and submits them to the [JobRadar API](../backend/README.md) under a per-source lease.
 
 ## MacBook collection for the hosted dashboard
 
 Follow the [deployment guide](../deploy/README.md) and use the [hosted environment template](../deploy/scraper.env.example). From this directory, build with `npm run build` and run `node --env-file=.env.production dist/main.js plan` before switching to `once` or enabling the automatic runners. Use the backend's HTTPS Railway public address and shared ingestion key. Keep the database, Google, Observe and notification credentials on the backend. The longer API timeouts allow for a sleeping instance.
+
+## Web3 employers
+
+| Source | Public postings | Employers |
+| --- | --- | --- |
+| `ASHBY_WEB3` | [Ashby Job Postings API](https://developers.ashbyhq.com/docs/public-job-posting-api) | 0x, Alchemy, Helius, Kraken, Morpho, Phantom, Uniswap Labs |
+| `LEVER_WEB3` | [Lever Postings API](https://github.com/lever/postings-api) | CoinGecko, Crypto.com, Offchain Labs, Animoca Brands |
+
+Run `npm run diagnostics:live -- ashby_web3 lever_web3` in this directory to preview the feeds without a backend. Replay the saved listings with `npm run diagnostics:offline -- diagnostics/<timestamp> ashby_web3 lever_web3`. See [activation](../deploy/README.md#activate-web3-boards) before running `node --env-file=.env.production dist/main.js once ASHBY_WEB3 LEVER_WEB3`.
+
+- The [board list](src/adapters/web3/web3.adapter.ts) fixes the employers and request origins. Each sweep uses one public JSON request per employer before retries, a two-second delay per request and a 5 MiB response limit. A failed board request or malformed feed fails that platform's sweep so its freshness stays unchanged. The other platform has an independent lease.
+- The [parser](src/adapters/web3/web3.parser.ts) selects developer titles, skips unlisted Ashby jobs and retains Lever requirement lists. It verifies the provider, employer and UUID in each original URL. It uses Ashby's publication time and Lever's creation time. Availability depends on the employers' public postings.
+- The backend evaluates each listing against the active profile. An employer's industry alone does not qualify a job as Blockchain. New IDs on either platform remain separate application links even when the dashboard groups their descriptions.
 
 ## Robota.ua
 
@@ -18,9 +31,9 @@ The opt-in adapter reads JSON from `https://api.rabota.ua/vacancy/search` and `h
 
 ## Automatic collection
 
-Use the [installation and recovery guide](../deploy/README.md#automatic-collection). These one-shot commands support DJINNI, DOU and ROBOTA_UA. Neither starts the long-running scheduler or uses its interval.
+Use the [installation and recovery guide](../deploy/README.md#automatic-collection). These one-shot commands support DJINNI, DOU, ROBOTA_UA, ASHBY_WEB3 and LEVER_WEB3. Neither starts the long-running scheduler or uses its interval.
 
-- `node --env-file=.env.production dist/main.js watch` is the local LaunchAgent tick. It reads the public filtered Djinni RSS and DOU remote feed. New Djinni IDs or new DOU IDs with likely developer titles trigger the corresponding full adapter after a three-minute freshness guard. Other DOU titles and edits are picked up by the regular searches. Feed order alone has no effect. Robota.ua has no RSS trigger and uses only the regular window. The private working directory holds only IDs and timing in `.jobradar-*.json` checkpoints. A missing checkpoint prompts a regular check.
+- `node --env-file=.env.production dist/main.js watch` is the local LaunchAgent tick. It reads the public filtered Djinni RSS and DOU remote feed. New Djinni IDs or new DOU IDs with likely developer titles trigger the corresponding full adapter after a three-minute freshness guard. Other DOU titles and edits are picked up by the regular searches. Feed order alone has no effect. Robota.ua and both Web3 feeds use only the regular window. The private working directory holds only IDs and timing in `.jobradar-*.json` checkpoints. A missing checkpoint prompts a regular check.
 - `node --env-file=.env.production dist/main.js fallback` checks the API directly. It works independently of the Mac, RSS and local files. Run it only when testing the GitHub fallback. It can write real data.
 
 The local tick checks each 20-minute time window. Both normal checks and the fallback skip successes younger than 15 minutes. Failed or unfinished attempts get a 15-minute cooldown. The local tick also backs off for 15 minutes after a feed failure, during which the fallback can still use the full adapter. Feed hints never enter the database. A full run still validates source enablement, acquires a lease, renews it and confirms persistence. A skip is a normal scheduled outcome. A failed or partial import exits nonzero. Scheduling alone does not enable notifications.

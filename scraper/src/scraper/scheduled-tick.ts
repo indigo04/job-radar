@@ -41,9 +41,11 @@ async function watch(
     Math.floor(state.checked / (20 * minute));
   let ok = true;
   try {
-    // Robota.ua has a search API and no feed. Reuse the regular window and lease checks.
+    // Only Djinni and DOU have RSS hints. Other boards use the regular window.
     const ids =
-      source === JobSource.ROBOTA_UA ? [] : await feedSignal(source, http);
+      source === JobSource.DOU || source === JobSource.DJINNI
+        ? await feedSignal(source, http)
+        : [];
     const changed =
       state.checked !== 0 && ids.some((id) => !state.ids.includes(id));
     if (!due && !changed) {
@@ -92,10 +94,14 @@ export async function runTick(
       (s) =>
         s !== JobSource.DJINNI &&
         s !== JobSource.DOU &&
-        s !== JobSource.ROBOTA_UA,
+        s !== JobSource.ROBOTA_UA &&
+        s !== JobSource.ASHBY_WEB3 &&
+        s !== JobSource.LEVER_WEB3,
     )
   )
-    throw new Error('Configure DJINNI, DOU or ROBOTA_UA for scheduled ticks');
+    throw new Error(
+      'Configure DJINNI, DOU, ROBOTA_UA, ASHBY_WEB3 or LEVER_WEB3 for scheduled ticks',
+    );
   if (mode === 'FALLBACK') {
     const run = await scraper.execute({
       sources,

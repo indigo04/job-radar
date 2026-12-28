@@ -1,3 +1,5 @@
+import { Web3CareerAdapter, FindWeb3Adapter } from './web3/boards.adapter.js';
+import { CareersAdapter } from './careers/careers.adapter.js';
 import { AshbyWeb3Adapter, LeverWeb3Adapter } from './web3/web3.adapter.js';
 import { RobotaAdapter } from './robota/robota.adapter.js';
 import { ListingNormalizer } from './listing.normalizer.js';
@@ -43,6 +45,9 @@ import { JobicoNormalizer } from './jobico/jobico.normalizer.js';
     RobotaAdapter,
     AshbyWeb3Adapter,
     LeverWeb3Adapter,
+    CareersAdapter,
+    Web3CareerAdapter,
+    FindWeb3Adapter,
     JobicoAdapter,
     JobicoParser,
     JobicoNormalizer,
@@ -57,6 +62,9 @@ import { JobicoNormalizer } from './jobico/jobico.normalizer.js';
     RobotaAdapter,
     AshbyWeb3Adapter,
     LeverWeb3Adapter,
+    CareersAdapter,
+    Web3CareerAdapter,
+    FindWeb3Adapter,
     AdapterRegistryService,
   ],
 })

@@ -2,6 +2,12 @@
 
 JobRadar's NestJS backend owns the PostgreSQL vacancy store, scraper leases and candidate matching.
 
+## Additional sources and profile matching
+
+The migrations `20261227153000_company_careers` and `20261227153100_web3_direct_boards` extend the source enum. Seed creates disabled rows for `CAREERS`, `WEB3_CAREER` and `FIND_WEB3` and preserves existing flags. `JOBICO` already exists. All four are scored silently until each source records its first successful import. Replayed IDs do not generate new notifications.
+
+The matcher treats BAS, BAF and 1C (including Cyrillic 1С) as one technology family. An incompatible named stack sets `exclusionReason` to `stack` independently of the numeric score. A JavaScript alternative in the title can still qualify. Re-evaluate stored records with `npm run match:rescore` using the intended database and profile after deployment. The list, details and publication groups use the stored eligibility decision. Rescoring preserves jobs and does not enqueue notifications.
+
 ## Web3 source registry
 
 Migration `20261227120000_web3_job_boards` extends `JobSource` with `ASHBY_WEB3` and `LEVER_WEB3`. The seed creates disabled rows and preserves existing settings. Each source has its own lease and first-success timestamp. Initial inventories, including partial imports before the first success, are scored without alerts. Subsequent new IDs follow the same notification and publication rules as other sources. Each external ID combines the employer slug and posting UUID. The job URL leads to the employer's original posting.

@@ -24,6 +24,20 @@ it.each([
   ],
   [['HYBRID'], 'Warsaw', 'Relocation assistance available', 1, 'relocation'],
   [['OFFICE'], null, 'Можлива релокація до Праги', 1, 'relocation'],
+  [
+    ['OFFICE'],
+    null,
+    'Компанія покриває витрати на переїзд до Києва для роботи в офісі.',
+    1,
+    'relocation',
+  ],
+  [
+    ['OFFICE'],
+    null,
+    'Компанія не покриває витрати на переїзд до Києва.',
+    null,
+    'location-to-confirm',
+  ],
   [['REMOTE'], 'Remote within Europe', '', null, 'remote-region-to-confirm'],
   [
     ['REMOTE'],

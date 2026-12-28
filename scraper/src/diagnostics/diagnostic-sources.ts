@@ -6,6 +6,9 @@ export const DIAGNOSTIC_SOURCES = [
   'robota_ua',
   'ashby_web3',
   'lever_web3',
+  'careers',
+  'web3_career',
+  'find_web3',
 ] as const;
 
 /** Lowercase provider identifier accepted by the diagnostics CLI. */

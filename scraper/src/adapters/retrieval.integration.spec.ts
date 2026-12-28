@@ -27,6 +27,8 @@ import {
   DOU_RAW_JOB_FIXTURE as raw,
 } from './dou/dou.fixture.js';
 import { JobicoAdapter } from './jobico/jobico.adapter.js';
+import { Web3CareerAdapter, FindWeb3Adapter } from './web3/boards.adapter.js';
+import { CareersAdapter } from './careers/careers.adapter.js';
 import { AshbyWeb3Adapter, LeverWeb3Adapter } from './web3/web3.adapter.js';
 import { RobotaAdapter } from './robota/robota.adapter.js';
 import { JobicoParser } from './jobico/jobico.parser.js';
@@ -56,6 +58,9 @@ describe('Offline collection through the adapter registry', () => {
           app.get(RobotaAdapter),
           app.get(AshbyWeb3Adapter),
           app.get(LeverWeb3Adapter),
+          app.get(CareersAdapter),
+          app.get(Web3CareerAdapter),
+          app.get(FindWeb3Adapter),
         ),
     ).toThrow('Duplicate adapter registration');
   });

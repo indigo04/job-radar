@@ -332,7 +332,7 @@ try {
 
   assert.equal(config.getConfig().schedulerEnabled, false);
 
-  assert.deepStrictEqual(registry.getSources(), [...SOURCES, JobSource.ROBOTA_UA, JobSource.ASHBY_WEB3, JobSource.LEVER_WEB3]);
+  assert.deepStrictEqual(registry.getSources(), [...SOURCES, JobSource.ROBOTA_UA, JobSource.ASHBY_WEB3, JobSource.LEVER_WEB3, JobSource.CAREERS, JobSource.WEB3_CAREER, JobSource.FIND_WEB3]);
 
   // Ensure that every enabled fixture adapter
   // receives an offline fetch implementation.

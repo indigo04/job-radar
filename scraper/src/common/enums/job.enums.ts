@@ -7,6 +7,9 @@ export enum JobSource {
   JOBICO = 'JOBICO',
   ASHBY_WEB3 = 'ASHBY_WEB3',
   LEVER_WEB3 = 'LEVER_WEB3',
+  CAREERS = 'CAREERS',
+  WEB3_CAREER = 'WEB3_CAREER',
+  FIND_WEB3 = 'FIND_WEB3',
 }
 
 /** Primary role family used for cross-source filtering. */

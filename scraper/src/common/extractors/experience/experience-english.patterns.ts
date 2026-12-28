@@ -1,6 +1,6 @@
 const DURATION = String.raw`(?<![\w.,-])(\d+(?:[.,]\d+)?)\s*\+?\s*(?:-\s*\d+(?:[.,]\d+)?\s*)?(years?|yrs?|months?)\b`;
 
-const EXPERIENCE_QUALIFIER = String.raw`(?:commercial|professional|hands-on|practical|relevant|work|working|industry|backend|back-end|frontend|front-end|fullstack|full-stack|software development|development|engineering|programming|technical|freelance|pet-project|pet project|production|web|mobile|game|testing|automation|IT)`;
+const EXPERIENCE_QUALIFIER = String.raw`(?:commercial|professional|hands-on|practical|relevant|work|working|industry|backend|back-end|frontend|front-end|fullstack|full-stack|software development|software engineering|systems engineering|development|engineering|programming|technical|freelance|pet-project|pet project|production|web|mobile|game|testing|automation|IT)`;
 
 const EXPERIENCE_QUALIFIERS = String.raw`(?:${EXPERIENCE_QUALIFIER}(?:\s*,\s*|\s+(?:or|and)\s+|\s+))*`;
 

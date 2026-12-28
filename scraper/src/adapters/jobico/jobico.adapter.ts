@@ -1,3 +1,4 @@
+import { developerListing } from '../developer-listing.js';
 import { Injectable, Logger } from '@nestjs/common';
 
 import { HttpService } from '../../http/http.service.js';
@@ -42,7 +43,8 @@ export class JobicoAdapter implements JobSourceAdapter<JobicoRawJob> {
 
     this.logger.log(`Total Jobico vacancies: ${jobs.length}`);
 
-    return jobs;
+    // Filtering here keeps the raw parser and offline snapshot replays lossless.
+    return jobs.filter(developerListing);
   }
 
   /**

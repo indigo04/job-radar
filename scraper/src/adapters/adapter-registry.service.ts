@@ -1,3 +1,5 @@
+import { Web3CareerAdapter, FindWeb3Adapter } from './web3/boards.adapter.js';
+import { CareersAdapter } from './careers/careers.adapter.js';
 import { AshbyWeb3Adapter, LeverWeb3Adapter } from './web3/web3.adapter.js';
 import { RobotaAdapter } from './robota/robota.adapter.js';
 import { Injectable } from '@nestjs/common';
@@ -36,6 +38,9 @@ export class AdapterRegistryService {
     robotaAdapter: RobotaAdapter,
     ashby: AshbyWeb3Adapter,
     lever: LeverWeb3Adapter,
+    careers: CareersAdapter,
+    web3: Web3CareerAdapter,
+    find: FindWeb3Adapter,
   ) {
     this.register(djinniAdapter);
     this.register(douAdapter);
@@ -43,6 +48,9 @@ export class AdapterRegistryService {
     this.register(robotaAdapter);
     this.register(ashby);
     this.register(lever);
+    this.register(careers);
+    this.register(web3);
+    this.register(find);
   }
 
   /** Store one dispatch entry per source and reject conflicting registrations. */

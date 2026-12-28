@@ -44,6 +44,22 @@ async function main() {
       isEnabled: false,
     },
     {
+      name: JobSource.CAREERS,
+      // Representative board only. The adapter owns the full employer allowlist.
+      baseUrl: 'https://webbylab.com/vacancies/',
+      isEnabled: false,
+    },
+    {
+      name: JobSource.WEB3_CAREER,
+      baseUrl: 'https://web3.career',
+      isEnabled: false,
+    },
+    {
+      name: JobSource.FIND_WEB3,
+      baseUrl: 'https://findweb3.com',
+      isEnabled: false,
+    },
+    {
       name: JobSource.JOBICO,
       baseUrl: 'https://jobico.io',
       isEnabled: false,

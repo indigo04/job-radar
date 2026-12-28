@@ -1,5 +1,7 @@
 import 'reflect-metadata';
 
+import { Web3CareerAdapter, FindWeb3Adapter } from './web3/boards.adapter.js';
+import { CareersAdapter } from './careers/careers.adapter.js';
 import { AshbyWeb3Adapter, LeverWeb3Adapter } from './web3/web3.adapter.js';
 import { RobotaAdapter } from './robota/robota.adapter.js';
 import { NestFactory } from '@nestjs/core';
@@ -42,6 +44,9 @@ describe('AdapterRegistryService', () => {
       JobSource.ROBOTA_UA,
       JobSource.ASHBY_WEB3,
       JobSource.LEVER_WEB3,
+      JobSource.CAREERS,
+      JobSource.WEB3_CAREER,
+      JobSource.FIND_WEB3,
     ]);
   });
 
@@ -53,6 +58,9 @@ describe('AdapterRegistryService', () => {
     [JobSource.ROBOTA_UA, true],
     [JobSource.ASHBY_WEB3, true],
     [JobSource.LEVER_WEB3, true],
+    [JobSource.CAREERS, true],
+    [JobSource.WEB3_CAREER, true],
+    [JobSource.FIND_WEB3, true],
   ] as const)('checks registration for %s', (source, expected) => {
     expect(registry.has(source)).toBe(expected);
   });
@@ -64,6 +72,9 @@ describe('AdapterRegistryService', () => {
     JobSource.ROBOTA_UA,
     JobSource.ASHBY_WEB3,
     JobSource.LEVER_WEB3,
+    JobSource.CAREERS,
+    JobSource.WEB3_CAREER,
+    JobSource.FIND_WEB3,
   ] as const)('resolves the correct NestJS adapter for %s', (source) => {
     const expected = {
       [JobSource.DJINNI]: app.get(DjinniAdapter),
@@ -72,6 +83,9 @@ describe('AdapterRegistryService', () => {
       [JobSource.ROBOTA_UA]: app.get(RobotaAdapter),
       [JobSource.ASHBY_WEB3]: app.get(AshbyWeb3Adapter),
       [JobSource.LEVER_WEB3]: app.get(LeverWeb3Adapter),
+      [JobSource.CAREERS]: app.get(CareersAdapter),
+      [JobSource.WEB3_CAREER]: app.get(Web3CareerAdapter),
+      [JobSource.FIND_WEB3]: app.get(FindWeb3Adapter),
     };
 
     const result = registry.withAdapter(source, (adapter) => {
@@ -111,6 +125,9 @@ describe('AdapterRegistryService', () => {
       JobSource.ROBOTA_UA,
       JobSource.ASHBY_WEB3,
       JobSource.LEVER_WEB3,
+      JobSource.CAREERS,
+      JobSource.WEB3_CAREER,
+      JobSource.FIND_WEB3,
     ]);
   });
 

@@ -66,7 +66,15 @@ function setup() {
   };
 }
 describe('Job and skill persistence', () => {
-  it.each(['ROBOTA_UA', 'ASHBY_WEB3', 'LEVER_WEB3'] as const)(
+  it.each([
+    'ROBOTA_UA',
+    'ASHBY_WEB3',
+    'LEVER_WEB3',
+    'JOBICO',
+    'CAREERS',
+    'WEB3_CAREER',
+    'FIND_WEB3',
+  ] as const)(
     'scores %s but alerts only after a prior success',
     async (name) => {
       for (const lastSuccessAt of [null, now]) {

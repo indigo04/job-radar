@@ -96,11 +96,15 @@ export async function runTick(
         s !== JobSource.DOU &&
         s !== JobSource.ROBOTA_UA &&
         s !== JobSource.ASHBY_WEB3 &&
-        s !== JobSource.LEVER_WEB3,
+        s !== JobSource.LEVER_WEB3 &&
+        s !== JobSource.JOBICO &&
+        s !== JobSource.CAREERS &&
+        s !== JobSource.WEB3_CAREER &&
+        s !== JobSource.FIND_WEB3,
     )
   )
     throw new Error(
-      'Configure DJINNI, DOU, ROBOTA_UA, ASHBY_WEB3 or LEVER_WEB3 for scheduled ticks',
+      'Configure DJINNI, DOU, ROBOTA_UA, ASHBY_WEB3, LEVER_WEB3, JOBICO, CAREERS, WEB3_CAREER or FIND_WEB3 for scheduled ticks',
     );
   if (mode === 'FALLBACK') {
     const run = await scraper.execute({

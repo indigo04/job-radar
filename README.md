@@ -24,6 +24,16 @@ The [deployment guide](deploy/README.md) covers Vercel Hobby (Next.js), Railway 
 
 Djinni and DOU are enabled on a freshly seeded database. Jobico (XML) and [Robota.ua](scraper/README.md#robotaua) (JSON search and full details) are opt-in. Work.ua remains disabled because the search page challenged direct HTTP requests. No browser or email access is required for collection.
 
+The **Company careers** filter covers 44 employers across three direct websites and 41 employer-managed boards. The two dedicated Web3 employer feeds are separate.
+
+Preview [Jobico, company careers and specialized Web3 boards](scraper/README.md#additional-sources) locally after installing dependencies.
+
+```sh
+npm --prefix scraper run diagnostics:live -- jobico careers web3_career find_web3
+```
+
+This reads public pages and writes private diagnostics under `scraper/diagnostics/`. It never invokes ingestion or delivery. The dashboard has a source filter for each feed. [Activation](deploy/README.md#activate-additional-sources) requires the current scraper and database registry. Initial inventory is silent for each of these feeds.
+
 Two more opt-in sources cover [Web3 employers](scraper/README.md#web3-employers). Use **Ashby Web3** or **Lever Web3** in the dashboard source filter to see software roles from those employers. Use the Blockchain category for specialized roles. A frontend job at a blockchain company can still be classified as Frontend.
 
 Preview both feeds locally with `npm --prefix scraper run diagnostics:live -- ashby_web3 lever_web3`. This saves snapshots under `scraper/diagnostics/` without writing to the API or sending alerts. Follow the [Web3 activation guide](deploy/README.md#activate-web3-boards) for scheduled imports. Each source starts with a silent inventory. Later new postings use the existing match and notification rules.

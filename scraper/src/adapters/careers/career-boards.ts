@@ -1,0 +1,60 @@
+import { parseAshby, parseLever } from '../web3/web3.parser.js';
+
+/** Provider board slugs are case-sensitive and also namespace the stable posting IDs. */
+export const careerBoards = [
+  {
+    employers: {
+      kissmyapps: 'Kiss My Apps',
+      gismart: 'Gismart',
+      restream: 'Restream',
+      supabase: 'Supabase',
+      resend: 'Resend',
+      linear: 'Linear',
+      readdle: 'Readdle',
+      preply: 'Preply',
+      welltech: 'Welltech',
+      solidgate: 'Solidgate',
+      OBRIO: 'OBRIO',
+      zapier: 'Zapier',
+      notion: 'Notion',
+      PostHog: 'PostHog',
+      render: 'Render',
+      Clerk: 'Clerk',
+      Neon: 'Neon',
+      docker: 'Docker',
+      sentry: 'Sentry',
+      ramp: 'Ramp',
+      n8n: 'n8n',
+      langchain: 'LangChain',
+      replit: 'Replit',
+      lovable: 'Lovable',
+      clickhouse: 'ClickHouse',
+      Mintlify: 'Mintlify',
+      sanity: 'Sanity',
+      Railway: 'Railway',
+      ElevenLabs: 'ElevenLabs',
+      Deepgram: 'Deepgram',
+      Perplexity: 'Perplexity',
+      quicknode: 'QuickNode',
+      ledger: 'Ledger',
+      OpenSea: 'OpenSea',
+      magiceden: 'Magic Eden',
+      tenderly: 'Tenderly',
+      Blockworks: 'Blockworks',
+    },
+    url: (slug: string) =>
+      'https://api.ashbyhq.com/posting-api/job-board/' + slug,
+    parse: parseAshby,
+  },
+  {
+    employers: {
+      airslate: 'airSlate',
+      ajax: 'Ajax Systems',
+      airalo: 'Airalo',
+      binance: 'Binance',
+    },
+    url: (slug: string) =>
+      'https://api.lever.co/v0/postings/' + slug + '?mode=json',
+    parse: parseLever,
+  },
+] as const;

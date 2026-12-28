@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { Test } from '@nestjs/testing';
 
 import type { TestingModule } from '@nestjs/testing';
+import { BackendScrapeRun } from './backend-scrape-run.js';
 import { DouAdapter } from '../adapters/dou/dou.adapter.js';
 import { Logger } from '@nestjs/common';
 import { normalizedJobSchema } from '../common/schemas/normalized-job.schema.js';
@@ -222,6 +223,36 @@ describe('ScraperService integration', () => {
         );
       }
     });
+
+    it.each(['LOCAL', 'GITHUB_ACTIONS'] as const)(
+      'shares Jobico freshness across %s checks',
+      async (trigger) => {
+        const now = Date.now();
+        const acquire = vi.fn().mockRejectedValue(new Error('lease requested'));
+        const request = (age: number) =>
+          new BackendScrapeRun(
+            {
+              ...api,
+              acquire,
+              getSources: async () => ({
+                sources: [
+                  {
+                    ...sources[0],
+                    name: J,
+                    lastSuccessAt: new Date(now - age * 60000).toISOString(),
+                  },
+                ],
+              }),
+            } as unknown as BackendApiClientService,
+            trigger,
+            15,
+          ).execute(J, vi.fn());
+        expect(await request(59)).toBe('FRESH');
+        expect(acquire).not.toHaveBeenCalled();
+        await expect(request(60)).rejects.toThrow('lease requested');
+        expect(acquire).toHaveBeenCalledOnce();
+      },
+    );
 
     it('skips fresh and recently attempted providers independently, including clock skew', async () => {
       const now = Date.now();

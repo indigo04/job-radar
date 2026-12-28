@@ -54,7 +54,15 @@ afterEach(() => {
 });
 
 describe('Feed-triggered local collection', () => {
-  it.each([JobSource.ROBOTA_UA, JobSource.ASHBY_WEB3, JobSource.LEVER_WEB3])(
+  it.each([
+    JobSource.ROBOTA_UA,
+    JobSource.ASHBY_WEB3,
+    JobSource.LEVER_WEB3,
+    JobSource.CAREERS,
+    JobSource.WEB3_CAREER,
+    JobSource.FIND_WEB3,
+    JobSource.JOBICO,
+  ])(
     'checks %s on regular ticks without reading an unrelated RSS feed',
     async (source) => {
       expect(await local(source)).toBe(true);
@@ -157,7 +165,7 @@ describe('Feed-triggered local collection', () => {
   });
   it('rejects an empty or unsupported selection before reading feeds', async () => {
     await expect(local()).rejects.toThrow('Configure');
-    await expect(local(JobSource.JOBICO)).rejects.toThrow('Configure');
+    await expect(local(JobSource.WORK_UA)).rejects.toThrow('Configure');
     expect(http.getXml).not.toHaveBeenCalled();
   });
   it.each([

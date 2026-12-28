@@ -33,7 +33,7 @@ export function locationEligibility(
       relocationText,
     );
   const relocation =
-    /relocation (?:is )?(?:package|assistance|support|available|provided|offered|to)|willing to relocate|open to relocation|relocate to|релокаці[яюї] (?:до|в|за|можлива)|допомог[ау] з релокацією|^(?:relocation|релокейт|релокація)$/imu.test(
+    /relocation (?:is )?(?:package|assistance|support|available|provided|offered|to)|willing to relocate|open to relocation|relocate to|релокаці[яюї] (?:до|в|за|можлива)|допомог[ау] з релокацією|(?<!не )покрива(?:є|ємо) витрати на переїзд до|^(?:relocation|релокейт|релокація)$/imu.test(
       relocationText,
     );
   if (relocation && !relocationDenied && !localOnly)

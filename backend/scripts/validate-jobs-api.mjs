@@ -14,16 +14,17 @@ process.env.JOBS_READ_API_KEY = readKey;
 await withIngestionFixture(
   async ({ prisma, persistence, matching, baseUrl }) => {
     const source = await getSource('DOU');
-    const jobs = fixtures.get('DOU').slice(0, 8);
+    const jobs = fixtures.get('DOU').slice(0, 9);
     await prisma.$transaction((tx) =>
       persistence.persist(tx, source, jobs, new Date()),
     );
     const rows = await prisma.job.findMany({ orderBy: { id: 'asc' } });
-    const [first, next, inactive, sales, marketing, compliance, qa, backend] =
+    const [first, next, inactive, sales, marketing, compliance, qa, backend, bas] =
       rows;
     // A high score or a domain keyword must not affect list membership or private detail access.
     for (const [row, title] of [
       [backend, 'Middle / Senior Backend Developer (Python / Ruby / PHP)'],
+      [bas, 'Програміст BAS'],
       [qa, 'Strong Junior Automation QA Engineer (JS)'],
       [compliance, 'Blockchain AML / KYC Specialist (On-Chain Analysis)'],
       [sales, 'Sales Manager (SEO/GEO) — Fintech, Crypto, SaaS, Web3'],
@@ -36,13 +37,19 @@ await withIngestionFixture(
         where: { id: row.id },
         data: {
           title,
-          description: 'Git and Web3',
+          description: row === bas ? 'Розробка конфігурацій на платформі BAF.' : 'Git and Web3',
+          seniority: 'UNKNOWN',
           experienceYears: row === backend ? 3 : null,
           isActive: true,
         },
       });
     }
     await matching.rescore();
+    // Re-evaluation hides the old posting without deleting it or generating historical alerts.
+    const stored = await prisma.job.findUniqueOrThrow({ where: { id: bas.id } });
+    assert.equal(stored.matchDetails.exclusionReason, 'stack');
+    assert.equal(stored.isActive, true);
+    assert.equal(await prisma.notification.count(), 0);
     await prisma.job.updateMany({ data: { matchScore: 99 } });
     await prisma.job.update({
       where: { id: first.id },
@@ -71,7 +78,7 @@ await withIngestionFixture(
     assert.equal((await get('/jobs', API_KEY)).status, 401);
     assert.equal((await get('/profile')).status, 401);
     assert.equal((await get('/internal/health')).status, 401);
-    for (const hidden of [sales, marketing, compliance, qa, backend]) {
+    for (const hidden of [sales, marketing, compliance, qa, backend, bas]) {
       assert.equal((await get('/jobs/' + hidden.id)).status, 404);
     }
     assert.equal(

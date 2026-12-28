@@ -79,7 +79,7 @@ function posting(
   url: string,
 ) {
   const expected = origin + '/' + board + '/' + id;
-  if (url !== expected) throw new Error('Unexpected Web3 posting URL');
+  if (url !== expected) throw new Error('Unexpected posting URL');
   return { externalId: board + ':' + id, company, url };
 }
 
@@ -88,6 +88,7 @@ export function parseAshby(
   value: unknown,
   board: string,
   company: string,
+  selectTitle: (title: string) => boolean = developer,
 ): TextListing[] {
   const { jobs } = z
     .object({
@@ -97,7 +98,7 @@ export function parseAshby(
     })
     .parse(value);
   return jobs
-    .filter((j) => j.isListed && developer(j.title))
+    .filter((j) => j.isListed && selectTitle(j.title))
     .map((raw) => {
       const j = ashby.parse(raw);
       return {
@@ -121,10 +122,11 @@ export function parseLever(
   value: unknown,
   board: string,
   company: string,
+  selectTitle: (title: string) => boolean = developer,
 ): TextListing[] {
   const jobs = z.array(z.object({ text }).passthrough()).parse(value);
   return jobs
-    .filter((j) => developer(j.text))
+    .filter((j) => selectTitle(j.text))
     .map((raw) => {
       const j = lever.parse(raw);
       const sections = j.lists.map((section) => {

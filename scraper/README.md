@@ -1,10 +1,27 @@
 # JobRadar scraper
 
-The standalone NestJS CLI collects vacancies from Djinni, DOU, Robota.ua, Jobico and selected Web3 employers, normalizes them and submits them to the [JobRadar API](../backend/README.md) under a per-source lease.
+The standalone NestJS CLI collects vacancies from Djinni, DOU, Robota.ua, Jobico, company careers and Web3 boards, normalizes them and submits them to the [JobRadar API](../backend/README.md) under a per-source lease.
 
 ## MacBook collection for the hosted dashboard
 
 Follow the [deployment guide](../deploy/README.md) and use the [hosted environment template](../deploy/scraper.env.example). From this directory, build with `npm run build` and run `node --env-file=.env.production dist/main.js plan` before switching to `once` or enabling the automatic runners. Use the backend's HTTPS Railway public address and shared ingestion key. Keep the database, Google, Observe and notification credentials on the backend. The longer API timeouts allow for a sleeping instance.
+
+## Additional sources
+
+Run `npm run diagnostics:live -- jobico careers web3_career find_web3` from this directory to preview the newest public listings. Replay saved candidates with `npm run diagnostics:offline -- diagnostics/<timestamp> jobico careers web3_career find_web3`. Review each summary and failures file. Live candidate counts exclude roles rejected before normalization. Offline replay still processes every record in the historical fixtures.
+
+| Dashboard filter | Source | Collection scope |
+| --- | --- | --- |
+| Jobico | `JOBICO` | Validate the complete [daily XML snapshot](https://jobico.io/developers) and select developer roles. Both scheduled runners skip successful Jobico runs younger than 60 minutes. Manual runs bypass this guard. |
+| Company careers | `CAREERS` | Read direct employer vacancy lists and public Ashby and Lever boards. Each employer has its own ID prefix. The registry URL is representative. The adapter defines the actual origins. |
+| Web3.career | `WEB3_CAREER` | Read the first Solidity, Front-end, Full-stack and Remote Developer pages. Join structured descriptions by company and title, skip ambiguous matches and deduplicate numeric IDs across categories. |
+| FindWeb3 | `FIND_WEB3` | Read the first [engineering page](https://findweb3.com/jobs/engineering), then open developer postings using validated FindWeb3 IDs. |
+
+The [direct career pages](src/adapters/careers/careers.parser.ts) cover WebbyLab, Cleveroad and Softjourn. The [employer registry](src/adapters/careers/career-boards.ts) adds 37 Ashby and four Lever boards, including Readdle, OBRIO, Welltech, Preply, airSlate, Ajax Systems, OpenSea and Ledger. All 44 employers share one source. Ashby and Lever candidates need remote metadata or relocation wording. The matcher evaluates work arrangements and geography separately. Candidate pools and unrelated roles are filtered by [title and description](src/adapters/developer-listing.ts). An unavailable employer produces a rejected entry. Other employers can still contribute valid jobs. A partial run does not advance the last success timestamp.
+
+When extending the registry, check the case-sensitive board slug, employer identity, posting URLs and board size before activation. Run live diagnostics and check for rejected employers. Only the first successful inventory of the entire source is silent. A later employer addition to an already active source can trigger alerts for previously unseen IDs.
+
+The new HTML, Ashby and Lever reads are sequential, use two-second delays, cap responses at 5 MiB and reject redirects. They cover the listed pages only. There is no browser, mailbox or authenticated API dependency. CryptoJobsList and Peiko are outside the collection list. Review the [deployment steps](../deploy/README.md#activate-additional-sources) before writing to the backend.
 
 ## Web3 employers
 
@@ -31,9 +48,9 @@ The opt-in adapter reads JSON from `https://api.rabota.ua/vacancy/search` and `h
 
 ## Automatic collection
 
-Use the [installation and recovery guide](../deploy/README.md#automatic-collection). These one-shot commands support DJINNI, DOU, ROBOTA_UA, ASHBY_WEB3 and LEVER_WEB3. Neither starts the long-running scheduler or uses its interval.
+Use the [installation and recovery guide](../deploy/README.md#automatic-collection). These one-shot commands support DJINNI, DOU, ROBOTA_UA, ASHBY_WEB3, LEVER_WEB3, JOBICO, CAREERS, WEB3_CAREER and FIND_WEB3. Neither starts the long-running scheduler or uses its interval.
 
-- `node --env-file=.env.production dist/main.js watch` is the local LaunchAgent tick. It reads the public filtered Djinni RSS and DOU remote feed. New Djinni IDs or new DOU IDs with likely developer titles trigger the corresponding full adapter after a three-minute freshness guard. Other DOU titles and edits are picked up by the regular searches. Feed order alone has no effect. Robota.ua and both Web3 feeds use only the regular window. The private working directory holds only IDs and timing in `.jobradar-*.json` checkpoints. A missing checkpoint prompts a regular check.
+- `node --env-file=.env.production dist/main.js watch` is the local LaunchAgent tick. It reads the public filtered Djinni RSS and DOU remote feed. New Djinni IDs or new DOU IDs with likely developer titles trigger the corresponding full adapter after a three-minute freshness guard. Other DOU titles and edits are picked up by the regular searches. Feed order alone has no effect. The other sources use the regular window with the additional hourly freshness check for Jobico. The private working directory holds only IDs and timing in `.jobradar-*.json` checkpoints. A missing checkpoint prompts a regular check.
 - `node --env-file=.env.production dist/main.js fallback` checks the API directly. It works independently of the Mac, RSS and local files. Run it only when testing the GitHub fallback. It can write real data.
 
 The local tick checks each 20-minute time window. Both normal checks and the fallback skip successes younger than 15 minutes. Failed or unfinished attempts get a 15-minute cooldown. The local tick also backs off for 15 minutes after a feed failure, during which the fallback can still use the full adapter. Feed hints never enter the database. A full run still validates source enablement, acquires a lease, renews it and confirms persistence. A skip is a normal scheduled outcome. A failed or partial import exits nonzero. Scheduling alone does not enable notifications.

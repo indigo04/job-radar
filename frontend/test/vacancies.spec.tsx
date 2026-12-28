@@ -12,6 +12,10 @@ import {
 it.each([
   ["ASHBY_WEB3", "Ashby Web3"],
   ["LEVER_WEB3", "Lever Web3"],
+  ["CAREERS", "Company careers"],
+  ["JOBICO", "Jobico"],
+  ["WEB3_CAREER", "Web3.career"],
+  ["FIND_WEB3", "FindWeb3"],
 ])("filters and labels %s listings", (source, label) => {
   expect(listQuery({ source }).get("source")).toBe(source);
   expect(display(source)).toBe(label);

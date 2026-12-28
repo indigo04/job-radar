@@ -12,10 +12,10 @@ import {
   calculateRetryDelay,
 } from '../common/utils/retry.js';
 
-/** Limit per-request overrides to response format, headers and payload size. */
+/** Limit per-request overrides to response format, headers, redirects and payload size. */
 type HttpRequestOptions = Pick<
   AxiosRequestConfig,
-  'headers' | 'responseType' | 'maxContentLength'
+  'headers' | 'responseType' | 'maxContentLength' | 'maxRedirects'
 >;
 
 /** Fetch public provider data with bounded retries and response checks. */

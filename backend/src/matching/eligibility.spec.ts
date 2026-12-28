@@ -48,6 +48,13 @@ it('does not treat tooling, APIs or a Web3 domain as a backend stack match', () 
 it.each([
   ['Full-Stack Developer (Python or TypeScript)', null],
   ['Junior React Developer (Python API)', null],
+  ['Програміст BAS', 'stack'],
+  ['Розробник BAF', 'stack'],
+  ['Програміст 1С:Підприємство', 'stack'],
+  ['1C / BAS Developer', 'stack'],
+  ['Node.js Developer (BAS integration)', null],
+  ['JavaScript Developer for BaaS', null],
+  ['Developer (Firebase)', null],
   ['Java Developer', 'stack'],
   ['Golang Developer', 'stack'],
   ['Python Developer for the next generation of tools', 'stack'],
@@ -67,6 +74,37 @@ it.each([
     ).toBe(reason);
   },
 );
+
+it('excludes a remote BAS job despite neutral points and follows explicit profile changes', () => {
+  const vacancy: Parameters<typeof scoreVacancy>[0] = {
+    title: 'Програміст BAS',
+    description:
+      'Розробка конфігурацій BAS на платформі BAF. Віддалена робота.',
+    category: 'OTHER',
+    seniority: 'UNKNOWN',
+    englishLevel: 'UNKNOWN',
+    experienceYears: null,
+    workFormat: 'REMOTE',
+    location: 'Київ',
+    skills: [],
+  };
+  const assessed = scoreVacancy(vacancy, {
+    ...profile,
+    workFormats: ['REMOTE'],
+  });
+  expect(assessed.matchScore).toBe(55);
+  expect(assessed.matchDetails.exclusionReason).toBe('stack');
+  expect(
+    scoreVacancy(vacancy, {
+      ...profile,
+      sharedSkills: [...profile.sharedSkills, 'BAF'],
+    }).matchDetails.exclusionReason,
+  ).toBeNull();
+  expect(
+    scoreVacancy({ ...vacancy, title: 'Node.js Developer' }, profile)
+      .matchDetails.exclusionReason,
+  ).toBeNull();
+});
 
 it('distinguishes required primary technologies from optional skills and supporting tools', () => {
   const job = { title: 'Backend Engineer', experienceYears: null };

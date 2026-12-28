@@ -10,6 +10,8 @@ describe('extractEnglishExperienceCandidates', () => {
     it.each([
       ['2 years of experience', [2]],
       ['2+ years of experience', [2]],
+      ['Bring 5+ years of software engineering experience', [5]],
+      ['At least 5 years of backend or systems engineering experience', [5]],
       ['At least 2 years of experience', [2]],
       ['1-3 years of experience', [1]],
       ['6-9 months of experience', [0.5]],

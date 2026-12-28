@@ -18,6 +18,8 @@ const families = [
   /\bscala\b/iu,
   /(?:\bc#|\.net\b|\bdotnet\b)/iu,
   /\bc\+\+/iu,
+  // BAS applications run on BAF. Older titles also use 1C with either Latin or Cyrillic C.
+  /(?<![\p{L}\p{N}_])(?:bas|baf|1[cс])(?![\p{L}\p{N}_])/iu,
 ];
 
 type Vacancy = { title: string; experienceYears: number | null };

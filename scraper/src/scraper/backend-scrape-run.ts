@@ -2,7 +2,8 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import type { BackendApiClientService } from '../backend-api/backend-api-client.service.js';
 import { BackendApiError } from '../backend-api/backend-api.errors.js';
-import type { JobSource } from '../common/enums/job.enums.js';
+import { JOBICO_CONFIG } from '../adapters/jobico/jobico.config.js';
+import { JobSource } from '../common/enums/job.enums.js';
 import type {
   CompletableSourceExecution,
   LeaseAcquisitionResult,
@@ -40,10 +41,17 @@ export class BackendScrapeRun {
 
     if (this.minimumAgeMinutes !== undefined) {
       const now = Date.now();
+      // Both hosts share one freshness window for the daily Jobico XML snapshot.
+      const minimum =
+        source === JobSource.JOBICO
+          ? Math.max(
+              this.minimumAgeMinutes,
+              JOBICO_CONFIG.suggestedIntervalMinutes,
+            )
+          : this.minimumAgeMinutes;
       if (
         provider.lastSuccessAt &&
-        now - Date.parse(provider.lastSuccessAt) <
-          this.minimumAgeMinutes * 60_000
+        now - Date.parse(provider.lastSuccessAt) < minimum * 60_000
       ) {
         return 'FRESH';
       }

@@ -107,7 +107,15 @@ describe('JobicoAdapter', () => {
 
       getXmlMock.mockResolvedValue(xml);
 
-      parseFeedMock.mockReturnValue(jobs);
+      parseFeedMock.mockReturnValue([
+        ...jobs,
+        ...[
+          'VIP Account Manager',
+          'Payment Officer',
+          'Програміст BAS',
+          'QA Engineer (JS)',
+        ].map((title) => ({ ...rawJob, title })),
+      ]);
 
       await expect(adapter.fetchJobs()).resolves.toEqual(jobs);
 

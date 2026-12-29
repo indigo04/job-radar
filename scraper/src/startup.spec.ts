@@ -120,6 +120,7 @@ describe('Scraper process lifecycle', () => {
       args('fallback');
       process.exitCode = previous;
       execute.mockResolvedValue({
+        sourceResults: [],
         counts: { sources: { failed, partial: 0 } },
       });
       await import('./main.js');

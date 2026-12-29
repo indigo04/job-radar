@@ -48,6 +48,8 @@ it('does not treat tooling, APIs or a Web3 domain as a backend stack match', () 
 it.each([
   ['Full-Stack Developer (Python or TypeScript)', null],
   ['Junior React Developer (Python API)', null],
+  ['Full-Stack Developer (.NET + React)', 'stack'],
+  ['React + Node.js Developer', null],
   ['Програміст BAS', 'stack'],
   ['Розробник BAF', 'stack'],
   ['Програміст 1С:Підприємство', 'stack'],
@@ -181,3 +183,22 @@ it('allows a one-year stretch, missing experience and mixed seniority ranges', (
   ).toBeNull();
   expect(exclusionReason(job, boundary, [], ['LEAD'])).toBe('seniority');
 });
+
+it.each([
+  ['Python is mandatory. React on the frontend.', 'stack'],
+  ['Experience with Ruby or Node.js required', null],
+  ['Must have TypeScript. Python integration is preferred.', null],
+  ['React and Pixi.js required.', null],
+])(
+  'distinguishes a mandatory second language from an optional library: %s',
+  (description, reason) => {
+    expect(
+      exclusionReason(
+        { title: 'React Developer', experienceYears: null, description },
+        profile,
+        [],
+        [],
+      ),
+    ).toBe(reason);
+  },
+);

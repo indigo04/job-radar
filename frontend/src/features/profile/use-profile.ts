@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { skillName, type ProfileSnapshot } from "./types";
 import {
@@ -19,6 +19,18 @@ export function useProfile(initial: ProfileSnapshot, endpoint: string) {
   const [target, setTarget] = useState<string | null>(null);
   const [status, setStatus] = useState("");
   const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
+
+  // A failed request or a revision conflict must leave the unsaved draft protected.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
   const { profile } = snapshot;
   const roles = profile.tracks.map((item) => item.role);
   const catalog = skillCatalog(profile);
@@ -53,6 +65,7 @@ export function useProfile(initial: ProfileSnapshot, endpoint: string) {
         setSearch("");
     }
     setSnapshot({ ...snapshot, profile: withSkills(profile, items) });
+    setDirty(true);
     setStatus("Unsaved changes");
     setTarget(null);
   }
@@ -82,6 +95,7 @@ export function useProfile(initial: ProfileSnapshot, endpoint: string) {
       }
       if (!response.ok) throw new Error();
       const result = await response.json();
+      setDirty(false);
       setSnapshot({ profile: result.profile, version: result.version });
       setStatus(
         result.rescored
@@ -109,6 +123,7 @@ export function useProfile(initial: ProfileSnapshot, endpoint: string) {
     apply,
     save,
     saving,
+    dirty,
     status,
   };
 }

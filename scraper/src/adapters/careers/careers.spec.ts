@@ -5,6 +5,7 @@ import { AppModule } from '../../app.module.js';
 import { HttpService } from '../../http/http.service.js';
 import { executeSourceAdapter } from '../../scraper/scraper.service.js';
 import { CareersAdapter } from './careers.adapter.js';
+import { breezyEmployers, breezyCards, breezyDetail } from './breezy.js';
 import { careerBoards } from './career-boards.js';
 import { openings, pages, readPosting } from './careers.parser.js';
 import { developerListing } from '../developer-listing.js';
@@ -121,6 +122,76 @@ it('requires relevant evidence and filters candidate pools', () => {
     }),
   ).toBe(false);
 });
+const shortId = 'abc123456789';
+const entry = {
+  id: shortId,
+  name: role,
+  friendly_id: shortId + '-react',
+  url: 'https://uptech.breezy.hr/p/' + shortId + '-react',
+  published_date: '2026-12-20T12:00:00Z',
+  company: { friendly_id: 'uptech' },
+  location: { name: 'Kyiv', is_remote: true },
+};
+function detail(value = shortId, description = '<p>Build with React.</p>') {
+  return (
+    '<script type="application/ld+json">' +
+    JSON.stringify({
+      '@type': 'JobPosting',
+      identifier: { value },
+      description,
+    }) +
+    '</script>'
+  );
+}
+it('binds Breezy jobs to employer, immutable ID and validated detail content', () => {
+  const cards = (patch: object) =>
+    breezyCards(
+      [{ ...entry, ...patch }, { name: 'Sales Manager' }],
+      'uptech',
+      'Uptech',
+    );
+  expect(cards({})).toHaveLength(1);
+  const fallback =
+    '<link rel="canonical" href="' +
+    entry.url +
+    '"><h1>' +
+    role +
+    '</h1><div class="position-description"><div class="description">React<form>Apply</form></div></div>';
+  expect(breezyDetail(cards({})[0], fallback).description).toBe('React');
+  for (const invalid of [
+    fallback.replace('uptech', 'other'),
+    fallback.replace(role, 'Sales'),
+    fallback.replace('React<form>', '<form>'),
+  ])
+    expect(() => breezyDetail(cards({})[0], invalid)).toThrow('Invalid');
+  for (const patch of [
+    { company: { friendly_id: 'other' } },
+    { id: 'aaaaaaaaaaaa' },
+    { url: 'https://example.org/evil' },
+  ])
+    expect(() => cards(patch)).toThrow('Unexpected');
+  expect(() => breezyDetail(cards({})[0], detail('other'))).toThrow('Invalid');
+  expect(() => breezyDetail(cards({})[0], detail(shortId, '<br>'))).toThrow(
+    'Invalid',
+  );
+  expect(
+    cards({ location: { name: 'Kyiv' } })[0].locationTypeText,
+  ).toBeUndefined();
+  expect(
+    cards({
+      location: { name: 'Kyiv', remote_details: { value: 'hybrid' } },
+    })[0].locationTypeText,
+  ).toBe('hybrid');
+  expect(
+    cards({
+      location: {
+        name: 'Poland',
+        is_remote: true,
+        remote_details: { value: 'remote-location' },
+      },
+    })[0].city,
+  ).toBe('Remote only in Poland');
+});
 it('keeps the employer namespaces and public board URLs unique', () => {
   const ids = careerBoards.flatMap((board) => Object.keys(board.employers));
   expect(new Set(ids).size).toBe(ids.length);
@@ -133,7 +204,17 @@ it('keeps the employer namespaces and public board URLs unique', () => {
 });
 
 it('fetches only role details and reports partial failure when one employer fails', async () => {
+  let failed = false;
   const get = vi.fn(async (url: string) => {
+    if (url === entry.url)
+      return failed
+        ? detail(shortId, 'We are building our internal talent pool.')
+        : detail();
+    if (url === 'https://uptech.breezy.hr/json') return [entry];
+    if (url.includes('.breezy.hr/')) {
+      if (failed && url.includes('6037.')) throw Error('offline');
+      return [];
+    }
     if (url.startsWith('https://api.lever.co/')) {
       if (!url.endsWith('/airslate?mode=json')) return [];
       return [
@@ -194,6 +275,7 @@ it('fetches only role details and reports partial failure when one employer fail
       'Restream',
       'Resend',
       'airSlate',
+      'Uptech',
     ]);
     expect(result.jobs[0]).toMatchObject({
       source: 'CAREERS',
@@ -201,12 +283,17 @@ it('fetches only role details and reports partial failure when one employer fail
       workFormat: 'REMOTE',
     });
     expect(result.jobs.at(-1)).toMatchObject({
+      externalId: 'breezy:uptech:' + shortId,
+      description: 'Build with React.',
+    });
+    expect(result.jobs.at(-2)).toMatchObject({
       externalId: 'airslate:' + id,
       workFormat: 'REMOTE',
       title: 'Product Engineer',
     });
     expect(get).toHaveBeenCalledTimes(
-      5 +
+      6 +
+        Object.keys(breezyEmployers).length +
         careerBoards.reduce(
           (count, board) => count + Object.keys(board.employers).length,
           0,
@@ -216,6 +303,7 @@ it('fetches only role details and reports partial failure when one employer fail
       maxContentLength: 5242880,
       maxRedirects: 0,
     });
+    failed = true;
     get
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValueOnce(
@@ -225,7 +313,7 @@ it('fetches only role details and reports partial failure when one employer fail
       .mockRejectedValueOnce(new Error('unavailable'));
     const partial = await executeSourceAdapter(adapter);
     expect(partial.status).toBe('PARTIAL');
-    expect(partial.counts.rejected).toBe(2);
+    expect(partial.counts.rejected).toBe(3);
     expect(partial.jobs.map((j) => j.company)).toEqual([
       'Restream',
       'Resend',

@@ -131,22 +131,41 @@ export class NotificationQueue {
     this.targets = destinations(config);
   }
 
-  /** Only scalar inserts are eligible. Replays, edits and manual rescoring never enqueue again. */
+  /** Evaluate inserts and confirmed date advances against the source's previous success. */
   async enqueue(
     tx: Prisma.TransactionClient,
-    source: { id: string; name: string },
-    created: readonly string[],
+    source: { id: string; name: string; lastSuccessAt?: Date | null },
+    publications: readonly string[],
+    observedAt: Date,
   ) {
-    if (!this.targets.length || !created.length) return;
+    if (!this.targets.length || !publications.length) return;
+    // Include one overlapping collection window for delayed indexing. Limit catch-up
+    // after outages to two hourly feed checks. Neither window delays a live alert.
+    const minute = 60_000;
+    const now = observedAt.getTime();
+    const since = Math.max(
+      now - 120 * minute,
+      (source.lastSuccessAt?.getTime() ?? 0) - 20 * minute,
+    );
     const jobs = await tx.job.findMany({
       where: {
         sourceId: source.id,
-        externalId: { in: [...created] },
+        externalId: { in: [...publications] },
+        OR: [
+          { publishedAt: null },
+          {
+            publishedAt: {
+              gte: new Date(since),
+              lte: new Date(now + 5 * minute),
+            },
+          },
+        ],
         isActive: true,
         matchScore: { gte: this.minimum },
       },
       select: {
         id: true,
+        publishedAt: true,
         title: true,
         company: true,
         matchScore: true,
@@ -169,6 +188,7 @@ export class NotificationQueue {
       );
       return this.targets.map(({ channel, recipient }) => ({
         jobId: job.id,
+        publicationKey: job.publishedAt?.toISOString() ?? 'initial',
         channel,
         recipient,
         ...snapshot,

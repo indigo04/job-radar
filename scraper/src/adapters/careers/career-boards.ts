@@ -41,6 +41,12 @@ export const careerBoards = [
       magiceden: 'Magic Eden',
       tenderly: 'Tenderly',
       Blockworks: 'Blockworks',
+      '5bluesoftware': '5Blue Software',
+      holywater: 'HOLYWATER',
+      swarmer: 'Swarmer',
+      unicornpro: 'Unicorn Pro',
+      boosters: 'Boosters',
+      mindly: 'Mindly',
     },
     url: (slug: string) =>
       'https://api.ashbyhq.com/posting-api/job-board/' + slug,
@@ -52,6 +58,8 @@ export const careerBoards = [
       ajax: 'Ajax Systems',
       airalo: 'Airalo',
       binance: 'Binance',
+      kyivstar: 'Kyivstar',
+      eleks: 'ELEKS',
     },
     url: (slug: string) =>
       'https://api.lever.co/v0/postings/' + slug + '?mode=json',

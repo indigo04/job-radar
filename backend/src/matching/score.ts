@@ -1,4 +1,9 @@
 import { exclusionReason } from './eligibility.js';
+import {
+  alternatives,
+  databaseMatch,
+  preferredWeight,
+} from './alternatives.js';
 import { canonical, profileLevels } from './profile-skills.js';
 import type { Job } from '../generated/prisma/client.js';
 import { locationEligibility } from './location.js';
@@ -35,11 +40,17 @@ const sectionEnd = /responsibilit|we offer|обов’язки|пропонує�
 function skillEvidence(job: Vacancy) {
   const tags = new Map(job.skills.map(({ name }) => [canonical(name), name]));
   const body = job.title + '\n' + job.description;
+  if (/\bpixi\.?js\b/iu.test(body)) tags.set('pixi.js', 'Pixi.js');
   for (const tool of ['ChatGPT', 'Codex']) {
     if (new RegExp('\\b' + tool + '\\b', 'i').test(body))
       tags.set(canonical(tool), tool);
   }
-  const lines = body.split(/\n|<br\s*\/?\s*>|<\/p>/iu);
+  const lines = body
+    .replace(
+      /\b(requirements|nice to have|must have|preferred|responsibilities|we offer)\s*[:：]/giu,
+      '\n$1:\n',
+    )
+    .split(/\n|•|<br\s*\/?\s*>|<\/p>/iu);
   const requiredLevels = new Map<string, (typeof proficiencyLevels)[number]>();
   const evidence = new Map<string, Set<string>>();
   let section = 'listed';
@@ -196,8 +207,12 @@ export function scoreVacancy(job: Vacancy, profile: MatchingProfile) {
         canonical(typeof entry === 'string' ? entry : entry.name),
       ),
     );
-    const skills = tags.map((tag) => {
-      const matched = known.has(tag.skill);
+    const selected = alternatives(job.description, tags, known);
+    const bonus = preferredWeight(selected);
+    const skills = selected.map((tag) => {
+      const matched =
+        known.has(tag.skill) ||
+        databaseMatch(tag.skill, job.description, known);
       const level = matched ? (proficiency.get(tag.skill) ?? null) : null;
       let fit = Number(matched);
       if (matched && tag.requiredLevel) {
@@ -209,7 +224,13 @@ export function scoreVacancy(job: Vacancy, profile: MatchingProfile) {
                   proficiencyLevels.indexOf(tag.requiredLevel),
               );
       }
-      return { ...tag, matched, level, fit };
+      return {
+        ...tag,
+        weight: tag.priority === 'preferred' ? bonus : tag.weight,
+        matched,
+        level,
+        fit,
+      };
     });
     const total = skills.reduce((sum, tag) => sum + tag.weight, 0);
     const matched = skills.reduce((sum, tag) => sum + tag.fit * tag.weight, 0);
@@ -255,7 +276,10 @@ export function scoreVacancy(job: Vacancy, profile: MatchingProfile) {
     matchScore: Math.round(best.score),
     matchDetails: {
       version: 3,
-      exclusionReason: exclusionReason(job, profile, tags, jobLevels),
+      exclusionReason:
+        location?.fit === 0
+          ? 'location'
+          : exclusionReason(job, profile, tags, jobLevels),
       locationPolicy: profile.locationPolicy ?? null,
       locationReason: location?.reason ?? null,
       role: best.role,

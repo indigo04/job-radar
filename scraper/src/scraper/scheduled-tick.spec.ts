@@ -176,9 +176,33 @@ describe('Feed-triggered local collection', () => {
     'maps %i failed and %i partial fallback imports to success=%s',
     async (failed, partial, success) => {
       scraper.execute.mockResolvedValue({
+        sourceResults: [
+          { source: D, status: 'SUCCESS' },
+          ...(failed
+            ? [
+                {
+                  source: O,
+                  status: 'FAILED',
+                  issues: [
+                    { code: 'HTTP_ERROR', httpStatus: 503, message: 'private' },
+                  ],
+                },
+              ]
+            : []),
+          ...(partial ? [{ source: D, status: 'PARTIAL', issues: [] }] : []),
+        ],
         counts: { sources: { failed, partial } },
       });
+      const log = vi.spyOn(console, 'log').mockImplementation(() => {});
       expect(await runTick('FALLBACK', [D, O], scraper, http)).toBe(success);
+      expect(log.mock.calls).toEqual(
+        failed
+          ? [['JOBRADAR_SOURCE', O, 'FAILED', 'HTTP_ERROR', 503]]
+          : partial
+            ? [['JOBRADAR_SOURCE', D, 'PARTIAL', 'UNKNOWN', 0]]
+            : [],
+      );
+      log.mockRestore();
       expect(scraper.execute).toHaveBeenCalledWith({
         sources: [D, O],
         trigger: 'GITHUB_ACTIONS',

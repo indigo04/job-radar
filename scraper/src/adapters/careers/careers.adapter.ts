@@ -6,6 +6,7 @@ import { HttpService } from '../../http/http.service.js';
 import { ListingNormalizer, type TextListing } from '../listing.normalizer.js';
 import { developerListing, developerTitle } from '../developer-listing.js';
 import { careerBoards } from './career-boards.js';
+import { breezyCards, breezyDetail, breezyEmployers } from './breezy.js';
 import { openings, pages, readPosting } from './careers.parser.js';
 
 type Entry = TextListing | { failedEmployer: string };
@@ -66,6 +67,22 @@ export class CareersAdapter implements JobSourceAdapter<Entry> {
         } catch {
           result.push({ failedEmployer: company });
         }
+      }
+    }
+    for (const [slug, company] of Object.entries(breezyEmployers)) {
+      try {
+        const raw = await this.request<unknown>(
+          'https://' + slug + '.breezy.hr/json',
+        );
+        for (const card of breezyCards(raw, slug, company)) {
+          const listing = breezyDetail(
+            card,
+            await this.request<string>(card.url),
+          );
+          if (developerListing(listing)) result.push(listing);
+        }
+      } catch {
+        result.push({ failedEmployer: company });
       }
     }
     return result;

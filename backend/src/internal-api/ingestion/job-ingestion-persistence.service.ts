@@ -86,7 +86,11 @@ export class JobIngestionPersistenceService {
       await this.notifications.enqueue(
         tx,
         source,
-        scalarResult.createdExternalIds,
+        [
+          ...scalarResult.createdExternalIds,
+          ...scalarResult.republishedExternalIds,
+        ],
+        observedAt,
       );
     }
 

@@ -18,13 +18,13 @@ Docker Compose can run PostgreSQL alone for development or the [complete local s
 
 The [deployment guide](deploy/README.md) covers Vercel Hobby (Next.js), Railway Free (NestJS) and Neon Free (PostgreSQL). The [automatic scraper](deploy/README.md#automatic-collection) checks RSS every five minutes on the owner's MacBook. The GitHub Actions fallback targets a 20-minute interval. GitHub can delay or drop scheduled runs. An optional [Neon timer](deploy/README.md#external-timer) can dispatch the same workflow independently. In Railway, use one service rooted at `/backend`. Apply the settings from [`backend/railway.json`](backend/railway.json) directly in the service if the integration does not accept a config file. Google sign-in uses the stable Vercel domain. PostgreSQL preserves edited skills and pending notifications across restarts.
 
-[Railway Free](https://docs.railway.com/pricing/free-plan) has a monthly usage allowance. The API can sleep when inactive. With alerts enabled, the server checks the queue at startup and after new vacancies commit. An empty queue has no polling timer. A pending retry can be delayed until the next wake-up. Keep Observe disabled while measuring idle usage.
+[Railway Free](https://docs.railway.com/pricing/free-plan) has a monthly usage allowance. The API can sleep when inactive. With alerts enabled, the server checks the queue at startup and after new or updated vacancies commit. An empty queue has no polling timer. A pending retry can be delayed until the next wake-up. Keep Observe disabled while measuring idle usage.
 
 ## What a collection does
 
 Djinni and DOU are enabled on a freshly seeded database. Jobico (XML) and [Robota.ua](scraper/README.md#robotaua) (JSON search and full details) are opt-in. Work.ua remains disabled because the search page challenged direct HTTP requests. No browser or email access is required for collection.
 
-The **Company careers** filter covers 44 employers across three direct websites and 41 employer-managed boards. The two dedicated Web3 employer feeds are separate.
+The **Company careers** filter covers 64 employers across three direct websites and 61 employer-managed boards. The two dedicated Web3 employer feeds are separate.
 
 Preview [Jobico, company careers and specialized Web3 boards](scraper/README.md#additional-sources) locally after installing dependencies.
 
@@ -44,7 +44,7 @@ For each requested source, the scraper checks local configuration and the backen
 
 ## Rank vacancies
 
-Copy the [example profile](backend/matching-profile.example.json) to `backend/matching-profile.local.json`, enter your skills by career track, and set `MATCHING_PROFILE_PATH=matching-profile.local.json` in `backend/.env`. The local profile is ignored by Git. Add or remove skills in a track or in the shared list. Use one profile-wide `"skillLevels": {"React":"advanced"}` map for proficiency. The optional `REMOTE_OR_RELOCATION` policy evaluates advertised location options independently of workload. Restart the backend after editing the file manually. The dashboard updates skills and scores directly. New observations are scored automatically. To apply the current profile to previously stored vacancies, run the following from the repository root with PostgreSQL running.
+Copy the [example profile](backend/matching-profile.example.json) to `backend/matching-profile.local.json`, enter your skills by career track, and set `MATCHING_PROFILE_PATH=matching-profile.local.json` in `backend/.env`. The local profile is ignored by Git. Add or remove skills in a track or in the shared list. Use one profile-wide `"skillLevels": {"React":"advanced"}` map for proficiency. For a Ukraine-based search, `REMOTE_OR_RELOCATION` hides explicit geographic conflicts and office-only or hybrid jobs without a relocation option. A missing library such as Pixi.js can lower a score without hiding the vacancy. A choice of frontend frameworks counts once. Restart the backend after editing the file manually. The dashboard updates skills and scores directly. New observations are scored automatically. To apply the current profile to previously stored vacancies, run the following from the repository root with PostgreSQL running.
 
 ```sh
 npm --prefix backend run build
@@ -55,9 +55,11 @@ The command reports how many jobs it examined and updated. A second run with ide
 
 ## Receive vacancy alerts
 
-After configuring matching and applying the database migrations, set up email through Resend, a private Telegram chat, or both in `backend/.env`. Set `NOTIFICATIONS_ENABLED=true` and restart the backend. Alerts default to **50/100** and require a matching role or technology. An explicit work arrangement conflict suppresses an alert. Set `FRONTEND_URL` to the frontend origin reachable from your devices. A localhost link on a phone points to the phone itself. Each new match enters the delivery queue once per configured recipient. Repeated imports and manual rescoring leave the notification history intact.
+After configuring matching and applying migrations, follow the [owner notification guide](backend/README.md#owner-notifications) to connect Resend, a private Telegram chat, or both. Use `backend/.env` locally or the Railway API service's private variables in production. Set `FRONTEND_URL` to the frontend origin reachable from your devices. Verify each destination before enabling `NOTIFICATIONS_ENABLED=true` and restarting the backend.
 
-For an offline check, build the backend and run `npm --prefix backend run validate:lease-acquisition` followed by `npm --prefix backend run validate:notifications` with the local database and baseline fixtures available. The check exercises delivery with simulated provider responses. [Configuration, retries and delivery status](backend/README.md#owner-notifications)
+Alerts default to **50/100** and require a matching role or technology. An explicit work arrangement conflict suppresses an alert. A fresh match enters the queue immediately on collection. The same listing can trigger a new alert when its publication time advances by at least 24 hours. This compares the two source dates and adds no delivery delay. Old dated listings stay searchable without alerts. Enabling a channel does not backfill existing vacancies. Repeated imports and manual rescoring leave the notification history intact.
+
+For an offline check, build the backend and run `npm --prefix backend run validate:lease-acquisition` followed by `npm --prefix backend run validate:notifications` with the local database and baseline fixtures available. The validator imports a 50-point fixture over local HTTP after the worker goes idle, then repeats the import. It expects one delivery per channel and simulates both providers. See [configuration, retries and delivery status](backend/README.md#owner-notifications).
 
 ## Sign in as the owner
 
@@ -183,7 +185,7 @@ Only the backend runs [NestJS Observe](backend/README.md#observability). The `jo
 
 Leave reporting off for local development. To opt in with the existing project, set `OBSERVE_ENABLED=true` in `backend/.env` alongside `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET`, then restart the backend. For Docker use `BACKEND_OBSERVE_ENABLED`, `BACKEND_OBSERVE_APP_KEY` and `BACKEND_OBSERVE_APP_SECRET` in `.env.stack` and rerun `npm run stack:up`. Missing or placeholder credentials stop an explicitly enabled server. Keep secrets out of Git and image builds.
 
-After building both NestJS apps, run `npm run test:observe` from the root to verify redaction, collection metrics and scraper isolation with a local collector and synthetic keys. Check hosted delivery separately in the linked project's dashboard after an intentional collection.
+After building both NestJS apps, run `npm run test:observe` from the root to verify redaction, collection metrics and scraper isolation with a local collector and synthetic keys. For hosted delivery, follow the [Railway verification steps](deploy/README.md#verify-alerts-and-telemetry).
 
 ## Verification
 

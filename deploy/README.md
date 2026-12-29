@@ -91,6 +91,13 @@ node --env-file=.env.production dist/main.js once DJINNI DOU
 5. Configure [Resend and/or Telegram](../backend/README.md#owner-notifications) in Railway, then set `NOTIFICATIONS_ENABLED=true` in the service variables and deploy. Check provider requirements before opting in. Alerts apply to new eligible jobs at **50 or above**. Verify delivery on the next qualifying vacancy. Optional [Observe](../README.md#optional-telemetry) credentials belong only on the backend.
 6. Enable the two independent schedules below. Avoid running the standalone timer alongside them.
 
+### Verify alerts and telemetry
+
+1. Note when the new API deployment becomes healthy. Verify migration `20261228114500_publication_alerts` before enabling publication alerts. Check both `"jobsCreated"` and `"jobsUpdated"` in `scrape_runs`. Fresh new listings and same-ID renewals with a publication date advance of at least 24 hours that pass the [eligibility checks](../backend/README.md#owner-notifications) produce deliveries. An empty queue after a run with no new matches is expected.
+2. Compare the job IDs with the [delivery history](../backend/README.md#owner-notifications). Look for one `SENT` row per enabled channel and `publicationKey`. Confirm receipt in the owner's inbox and private chat. Check the next import for duplicates. Never insert fake vacancies in production.
+3. To enable [NestJS Observe](../README.md#optional-telemetry), set `OBSERVE_APP_KEY`, `OBSERVE_APP_SECRET` and `OBSERVE_ENABLED=true` only on the Railway API service and deploy. After a request to `/api/v1`, look for `Observe is connected` and confirmation that the collector accepted the first batch in that deployment's logs. In the [Observe dashboard](https://observe.nestjs.com/dashboard), select `jobradar-backend` and check `scrape_sources` after a committed collection.
+4. Monitor Railway usage and idle time with telemetry enabled. To stop reporting, set `OBSERVE_ENABLED=false` on the API service and redeploy. Leave the delivery settings unchanged.
+
 ### Activate additional sources
 
 1. Preview the [four optional sources](../scraper/README.md#additional-sources) locally. Install the updated scraper on both runners before the API returns new enum values. Verify the workflow and Mac allowlists independently.

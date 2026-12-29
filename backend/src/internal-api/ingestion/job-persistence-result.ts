@@ -12,4 +12,6 @@ export interface DetailedJobPersistenceResult {
 
   readonly createdExternalIds: readonly string[];
   readonly updatedExternalIds: readonly string[];
+  /** A subset of updates with a new provider publication date. */
+  readonly republishedExternalIds: readonly string[];
 }

@@ -512,6 +512,14 @@ describe('backend collection metrics', () => {
     });
     await unchanged.complete();
     expect(unchanged.wake).not.toHaveBeenCalled();
+    const renewed = fixture(run, [source]);
+    renewed.tx.scrapeRun.update.mockResolvedValueOnce({
+      ...completed,
+      jobsCreated: 0,
+      jobsUpdated: 1,
+    });
+    await renewed.complete();
+    expect(renewed.wake).toHaveBeenCalledOnce();
     expect(events).toEqual([
       ['scrape_sources', { source: 'DOU', status: 'PARTIAL' }],
       ['scrape_duration_ms', 1000],

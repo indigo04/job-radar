@@ -55,7 +55,7 @@ await withIngestionFixture(
       englishLevel: 'UNKNOWN',
       location: undefined,
       workFormat: 'UNKNOWN',
-      publishedAt: '2026-01-01T12:00:00Z',
+      publishedAt: new Date(Date.UTC(2026, 0, i + 2) - 60_000).toISOString(),
       skills: ['React', 'Java'],
     }));
     const ids = [];

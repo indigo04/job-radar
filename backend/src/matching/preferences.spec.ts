@@ -6,7 +6,13 @@ import { scoreVacancy } from './score.js';
 it.each([
   [['REMOTE'], null, '', 1, 'remote'],
   [[], null, 'Fully remote role', 1, 'remote'],
-  [['REMOTE'], 'Remote (Poland)', '', null, 'remote-region-to-confirm'],
+  [
+    ['REMOTE'],
+    'Remote (Poland)',
+    '',
+    0,
+    'local-only-or-relocation-unavailable',
+  ],
   [
     ['OFFICE'],
     null,
@@ -35,16 +41,16 @@ it.each([
     ['OFFICE'],
     null,
     'Компанія не покриває витрати на переїзд до Києва.',
-    null,
-    'location-to-confirm',
+    0,
+    'local-only-or-relocation-unavailable',
   ],
   [['REMOTE'], 'Remote within Europe', '', null, 'remote-region-to-confirm'],
   [
     ['REMOTE'],
     'Remote',
     'Must already reside in Poland',
-    null,
-    'remote-region-to-confirm',
+    0,
+    'local-only-or-relocation-unavailable',
   ],
   [
     ['OFFICE'],
@@ -64,8 +70,8 @@ it.each([
     ['REMOTE'],
     null,
     'Open to applicants based in New Zealand only.',
-    null,
-    'remote-region-to-confirm',
+    0,
+    'local-only-or-relocation-unavailable',
   ],
   [
     ['OFFICE'],
@@ -74,10 +80,22 @@ it.each([
     1,
     'relocation',
   ],
-  [['OFFICE'], null, 'No relocation support', null, 'location-to-confirm'],
-  [['REMOTE'], null, 'No remote work', null, 'location-to-confirm'],
+  [
+    ['OFFICE'],
+    null,
+    'No relocation support',
+    0,
+    'local-only-or-relocation-unavailable',
+  ],
+  [
+    ['REMOTE'],
+    null,
+    'No remote work',
+    0,
+    'local-only-or-relocation-unavailable',
+  ],
   [[], null, '', null, 'location-to-confirm'],
-  [['OFFICE'], 'Kyiv', '', null, 'location-to-confirm'],
+  [['OFFICE'], 'Kyiv', '', 0, 'local-only-or-relocation-unavailable'],
 ] as const)(
   'assesses formats %j, location %s and wording %s',
   (formats, location, description, fit, reason) => {
@@ -202,4 +220,87 @@ it('honors one explicit global level, including deliberate downgrades, without a
   expect(
     profileSchema.safeParse({ ...saved, skillLevels: { CSS: 'high' } }).success,
   ).toBe(false);
+});
+
+it.each([
+  [
+    'Poland, Warsaw',
+    'This role is remote and can be executed in any location in Poland.',
+  ],
+  ['Remote', 'Remote only for Poland'],
+  ['Remote', 'US residents only'],
+  ['New York', 'Must be authorized to work in the U.S. without sponsorship.'],
+  ['Remote', 'U.S. citizenship or permanent residency is required.'],
+  ['Remote', 'Віддалено лише з Польщі'],
+  ['Країни ЄС', 'Remote work'],
+  ['Remote', 'Remote only within the EU.'],
+  ['Remote', 'Remote from Poland only. No relocation support.'],
+])('hides a restricted role before ranking: %s %s', (location, description) => {
+  const result = scoreVacancy(
+    { ...job, skills: [...job.skills], location, description },
+    profile,
+  );
+  expect(result.matchDetails.exclusionReason).toBe('location');
+  expect(result.matchDetails.criteria.work.points).toBe(0);
+});
+it.each([
+  'Remote from Poland or Ukraine',
+  'Remote worldwide, offices in Poland',
+  'Work remotely for US clients',
+  'Open to candidates based in Ukraine only',
+  'Remote within the EU or Ukraine',
+  'Remote from Poland. Relocation support is available.',
+])('keeps compatible options: %s', (description) => {
+  expect(locationEligibility(['REMOTE'], null, description).fit).toBe(1);
+});
+
+it('scores one frontend framework and database choice and keeps a missing library visible', () => {
+  const candidate: MatchingProfile = {
+    sharedSkills: [],
+    tracks: [
+      {
+        role: 'FULLSTACK',
+        experienceMonths: 12,
+        skills: ['React', 'Node.js', 'PostgreSQL', 'Docker'],
+      },
+    ],
+  };
+  const listing = {
+    ...job,
+    category: 'FULLSTACK',
+    title: 'Full-Stack Developer',
+    experienceYears: 1,
+    skills: [
+      'node.js',
+      'React',
+      'Angular',
+      'Vue.js',
+      'SQL',
+      'Docker',
+      'Kafka',
+      'Jira',
+      'MongoDB',
+    ].map((name) => ({ name })),
+    description:
+      'Requirements: • At least 1 year with Node.js and a modern frontend framework (React, Vue.js, Angular, etc.); • SQL or NoSQL databases. Nice to have: • Docker • Kafka • Jira • MongoDB • Pixi.js',
+  } as const;
+  const result = scoreVacancy(listing, candidate);
+  expect(result.matchDetails.criteria.experience.points).toBe(20);
+  expect(result.matchDetails.criteria.skills.points).toBeGreaterThanOrEqual(32);
+  expect(result.matchDetails.exclusionReason).toBeNull();
+  const skills = result.matchDetails.skills;
+  expect(skills.filter((t) => ['angular', 'vue.js'].includes(t.skill))).toEqual(
+    [],
+  );
+  for (const skill of ['node.js', 'react', 'sql', 'docker'])
+    expect(skills).toContainEqual(
+      expect.objectContaining({ skill, matched: true }),
+    );
+  expect(skills).toContainEqual(
+    expect.objectContaining({
+      skill: 'pixi.js',
+      matched: false,
+      priority: 'preferred',
+    }),
+  );
 });

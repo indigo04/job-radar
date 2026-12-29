@@ -68,7 +68,7 @@ Use a [writable profile](../backend/README.md#owner-profile-api). Open [Profile]
 
 All edits stay local until you save. English, experience and location preferences are preserved.
 
-Select **Save & rescore** and wait for confirmation before leaving the tab. Reopen **Vacancies** to see updated scores. If a save conflicts, reload the current profile and review the changes. If scoring fails after a successful save, save again to retry. A session expiry prompts you to sign in again. **Sign out** revokes the backend session.
+Adding or editing a skill changes the draft. The save button stays visible while changes are pending. Reloading or closing the tab can trigger a browser warning. Select **Save & rescore** and wait for confirmation before leaving the tab. Reopen **Vacancies** to see updated scores. If a save conflicts, reload the current profile and review the changes. If scoring fails after a successful save, save again to retry. A session expiry prompts you to sign in again. **Sign out** revokes the backend session.
 
 ## Checks
 

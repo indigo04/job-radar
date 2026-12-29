@@ -149,7 +149,17 @@ it('isolates board leases and fetches only selected FindWeb3 details once', asyn
       maxContentLength: 5242880,
       maxRedirects: 0,
     });
-    get.mockRejectedValueOnce(new Error('offline'));
+    get.mockRejectedValueOnce(new Error('HTTP 503'));
+    const partial = await executeSourceAdapter(app.get(Web3CareerAdapter));
+    expect(partial).toMatchObject({
+      status: 'PARTIAL',
+      counts: { rejected: 1 },
+      jobs: [{ externalId: '5' }],
+    });
+    get.mockRejectedValue(new Error('offline'));
+    expect(
+      (await executeSourceAdapter(app.get(Web3CareerAdapter))).status,
+    ).toBe('FAILED');
     expect((await executeSourceAdapter(app.get(FindWeb3Adapter))).status).toBe(
       'FAILED',
     );

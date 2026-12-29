@@ -67,6 +67,35 @@ function setup() {
 }
 describe('Job and skill persistence', () => {
   it.each([
+    [null, '2026-12-01T00:00:00Z', false],
+    ['2026-11-01', undefined, false],
+    ['2026-11-30T00:00:00.001Z', '2026-12-01T00:00:00Z', false],
+    ['2026-11-30', '2026-12-01T00:00:00Z', true],
+    ['2026-11-01', '2026-12-01T00:00:00Z', true],
+    ['2026-12-01', '2026-11-01T00:00:00Z', false],
+  ] as const)(
+    'compares publication dates %s to %s independently of first discovery',
+    async (before, publishedAt, renewed) => {
+      const { combined, tx, records, enqueue } = setup();
+      records.findMany.mockResolvedValueOnce([
+        { ...stored, publishedAt: before && new Date(before) },
+      ]);
+      const result = await combined.persist(
+        tx,
+        source,
+        [{ ...job, publishedAt }],
+        now,
+      );
+      expect(result.jobsUpdated).toBe(1);
+      expect(enqueue).toHaveBeenCalledWith(
+        tx,
+        source,
+        renewed ? ['1'] : [],
+        now,
+      );
+    },
+  );
+  it.each([
     'ROBOTA_UA',
     'ASHBY_WEB3',
     'LEVER_WEB3',
@@ -90,7 +119,7 @@ describe('Job and skill persistence', () => {
         expect(result.jobsCreated).toBe(1);
         expect(scoreObserved).toHaveBeenCalledWith(tx, provider.id, ['1']);
         if (lastSuccessAt)
-          expect(enqueue).toHaveBeenCalledWith(tx, provider, ['1']);
+          expect(enqueue).toHaveBeenCalledWith(tx, provider, ['1'], now);
         else expect(enqueue).not.toHaveBeenCalled();
       }
     },
@@ -115,6 +144,7 @@ describe('Job and skill persistence', () => {
       counts: { jobsFound: 3, jobsCreated: 1, jobsUpdated: 1, jobsSkipped: 1 },
       createdExternalIds: ['3'],
       updatedExternalIds: ['2'],
+      republishedExternalIds: [],
     });
     expect(records.updateMany).toHaveBeenCalledWith({
       where: { sourceId: 's', id: { in: ['j1'] } },
@@ -280,6 +310,7 @@ describe('Job and skill persistence', () => {
       counts: { jobsFound: 4, jobsCreated: 1, jobsUpdated: 1, jobsSkipped: 2 },
       createdExternalIds: ['1'],
       updatedExternalIds: ['2'],
+      republishedExternalIds: [],
     });
     const sync = vi
       .spyOn(skills, 'synchronize')
@@ -290,7 +321,7 @@ describe('Job and skill persistence', () => {
       jobsUpdated: 2,
       jobsSkipped: 1,
     });
-    expect(enqueue).toHaveBeenCalledWith(tx, source, ['1']);
+    expect(enqueue).toHaveBeenCalledWith(tx, source, ['1'], now);
     expect(enqueue).toHaveBeenCalledAfter(scoreObserved);
     sync.mockResolvedValue({ changedExternalIds: ['3', '4', '5'] });
     await expect(combined.persist(tx, source, [], now)).rejects.toThrow(

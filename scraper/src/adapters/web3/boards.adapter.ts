@@ -9,9 +9,11 @@ import { careerJobs, findCards, findDetail } from './boards.parser.js';
 
 /** Bound direct public HTML reads and keep the scraper key out of provider requests. */
 @Injectable()
-abstract class PublicBoard implements JobSourceAdapter<TextListing> {
+abstract class PublicBoard implements JobSourceAdapter<
+  TextListing | { failedPage: string }
+> {
   abstract readonly source: JobSource;
-  abstract fetchJobs(): Promise<TextListing[]>;
+  abstract fetchJobs(): Promise<(TextListing | { failedPage: string })[]>;
   constructor(
     @Inject(HttpService) private readonly http: Pick<HttpService, 'get'>,
     @Inject(ListingNormalizer)
@@ -25,7 +27,9 @@ abstract class PublicBoard implements JobSourceAdapter<TextListing> {
     });
   }
   /** Use the shared skill and experience extractors for both boards. */
-  normalizeJob(job: TextListing) {
+  normalizeJob(job: TextListing | { failedPage: string }) {
+    if ('failedPage' in job)
+      throw Error('Unavailable public category: ' + job.failedPage);
     return this.normalizer.normalizeListing(this.source, job);
   }
 }
@@ -36,19 +40,22 @@ export class Web3CareerAdapter extends PublicBoard {
   readonly source = JobSource.WEB3_CAREER;
   async fetchJobs() {
     const unique = new Map<string, TextListing>();
-    for (const category of [
-      'solidity',
-      'front-end',
-      'full-stack',
-      'dev+remote',
-    ]) {
-      const jobs = careerJobs(
-        await this.read('https://web3.career/' + category + '-jobs'),
-      );
-      for (const job of jobs)
-        if (developerListing(job)) unique.set(job.externalId, job);
+    const failed: { failedPage: string }[] = [];
+    const categories = ['solidity', 'front-end', 'full-stack', 'dev+remote'];
+    for (const category of categories) {
+      try {
+        const jobs = careerJobs(
+          await this.read('https://web3.career/' + category + '-jobs'),
+        );
+        for (const job of jobs)
+          if (developerListing(job)) unique.set(job.externalId, job);
+      } catch (error) {
+        // Keep the original transport failure if there are no usable results.
+        if (failed.length === categories.length - 1) throw error;
+        failed.push({ failedPage: category });
+      }
     }
-    return [...unique.values()];
+    return [...unique.values(), ...failed];
   }
 }
 

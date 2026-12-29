@@ -31,12 +31,17 @@ export function Editor({
     apply,
     save,
     saving,
+    dirty,
     status,
   } = useProfile(initial, endpoint);
   return (
     <>
       <button
-        className={primary + " w-full tablet:w-auto"}
+        className={
+          primary +
+          " w-full tablet:w-auto" +
+          (dirty ? " sticky top-3 z-20 shadow-lg" : "")
+        }
         onClick={save}
         disabled={saving}
       >
@@ -46,7 +51,12 @@ export function Editor({
         role="status"
         className="col-span-full text-sm text-muted empty:hidden"
       >
-        {status}
+        <span>{status}</span>
+        {dirty && !saving && (
+          <span className="ml-1 text-bright">
+            Use Save &amp; rescore before leaving this page.
+          </span>
+        )}
       </p>
       <fieldset disabled={saving} className={panel + " col-span-full"}>
         <SkillToolbar

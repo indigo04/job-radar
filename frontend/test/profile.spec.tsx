@@ -64,6 +64,10 @@ it("stages a new skill with a level and explicit roles and retries rescoring wit
   click("Full-stack");
   click("Add skill");
   expect(screen.getByText("Unsaved changes")).toBeTruthy();
+  expect(screen.getByText(/before leaving this page/)).toBeTruthy();
+  expect(
+    window.dispatchEvent(new Event("beforeunload", { cancelable: true })),
+  ).toBe(false);
   choose("Skills for", "Frontend");
   click("Edit React");
   expect(button("Frontend").disabled).toBe(false);
@@ -100,6 +104,10 @@ it("stages a new skill with a level and explicit roles and retries rescoring wit
   click("Save & rescore");
   expect(screen.getByText(/Updating vacancy scores/)).toBeTruthy();
   await screen.findByText(/retry scoring/);
+  expect(screen.queryByText(/before leaving this page/)).toBeNull();
+  expect(
+    window.dispatchEvent(new Event("beforeunload", { cancelable: true })),
+  ).toBe(true);
   expect(request.mock.calls.at(-1)).toEqual([
     api + "/profile",
     {

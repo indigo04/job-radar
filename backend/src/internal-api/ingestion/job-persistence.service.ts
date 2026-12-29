@@ -68,6 +68,7 @@ export class JobPersistenceService {
 
         createdExternalIds: [],
         updatedExternalIds: [],
+        republishedExternalIds: [],
       };
     }
 
@@ -90,6 +91,7 @@ export class JobPersistenceService {
     const toUpdate: ChangedJob[] = [];
 
     const unchangedIds: string[] = [];
+    const republishedExternalIds: string[] = [];
 
     for (const incoming of jobs) {
       const snapshot = mapJobSnapshot(incoming);
@@ -116,6 +118,15 @@ export class JobPersistenceService {
       }
 
       if (hasJobSnapshotChanged(existing, snapshot)) {
+        // Compare the provider's dates, never the time elapsed since our last scrape.
+        // Filling in a missing date or correcting a typo is not a new publication.
+        if (
+          existing.publishedAt &&
+          snapshot.publishedAt &&
+          snapshot.publishedAt.getTime() - existing.publishedAt.getTime() >=
+            86_400_000
+        )
+          republishedExternalIds.push(incoming.externalId);
         toUpdate.push({
           id: existing.id,
           externalId: existing.externalId,
@@ -197,6 +208,7 @@ export class JobPersistenceService {
       createdExternalIds: toCreate.map((job) => job.externalId),
 
       updatedExternalIds: toUpdate.map((job) => job.externalId),
+      republishedExternalIds,
     };
   }
 

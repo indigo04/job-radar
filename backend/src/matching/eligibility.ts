@@ -22,7 +22,11 @@ const families = [
   /(?<![\p{L}\p{N}_])(?:bas|baf|1[cс])(?![\p{L}\p{N}_])/iu,
 ];
 
-type Vacancy = { title: string; experienceYears: number | null };
+type Vacancy = {
+  title: string;
+  experienceYears: number | null;
+  description?: string;
+};
 type Evidence = { skill: string; priority: string };
 
 /** Use explicit title or required stack evidence. Never exclude solely for missing data. */
@@ -65,6 +69,30 @@ export function exclusionReason(
   const familiar = families.filter((pattern) =>
     known.some((name) => pattern.test(name)),
   );
+  // A familiar client stack cannot substitute for an explicitly mandatory server language.
+  // Keep alternatives and integration references open, including work against external APIs.
+  if (familiar.length) {
+    const clauses = (job.description ?? '').split(/[\n;•]|\. (?=[A-Z])/u);
+    const mandatory = clauses.filter(
+      (line) =>
+        /\b(?:required|must have|mandatory|commercial experience with|(?:years?|yrs?) (?:of )?(?:professional )?experience (?:with|in))\b|обов’язково|комерційний досвід/iu.test(
+          line,
+        ) &&
+        !/\bor\b|або|nice to have|preferred|as a plus|would be a plus|integration|\bapi\b|not required/iu.test(
+          line,
+        ),
+    );
+    const combined =
+      /\s(?:\+|and|&|та)\s/iu.test(job.title) &&
+      !/\bor\b|або|integration|\bapi\b/iu.test(job.title);
+    const missing = families.some(
+      (pattern) =>
+        !familiar.includes(pattern) &&
+        ((combined && named.includes(pattern)) ||
+          mandatory.some((line) => pattern.test(line))),
+    );
+    if (missing) return 'stack';
+  }
   if (
     primary.length &&
     familiar.length &&

@@ -112,6 +112,19 @@ export async function runTick(
       trigger: 'GITHUB_ACTIONS',
       minimumAgeMinutes: 15,
     });
+    // Export only enum values and numeric HTTP statuses to the public Actions log.
+    for (const result of run.sourceResults) {
+      if (result.status === 'FAILED' || result.status === 'PARTIAL') {
+        const issue = result.issues[0];
+        console.log(
+          'JOBRADAR_SOURCE',
+          result.source,
+          result.status,
+          issue?.code ?? 'UNKNOWN',
+          issue?.httpStatus ?? 0,
+        );
+      }
+    }
     return run.counts.sources.failed === 0 && run.counts.sources.partial === 0;
   }
   const now = Date.now();

@@ -88,7 +88,12 @@ describe('owner notification settings and ingestion', () => {
   });
 
   it('avoids unnecessary queries and inserts and prepares immutable snapshots for both destinations', async () => {
-    const source = { id: 'source', name: 'DOU' };
+    const observed = new Date('2026-12-28T12:00:00Z');
+    const source = {
+      id: 'source',
+      name: 'DOU',
+      lastSuccessAt: new Date('2026-12-28T11:55:00Z'),
+    };
     const job = {
       id: 'job',
       title: 'Frontend\r\nDeveloper',
@@ -118,20 +123,33 @@ describe('owner notification settings and ingestion', () => {
       FRONTEND_URL: 'https://radar.example/',
       NOTIFICATION_MIN_SCORE: '80',
     });
-    await queue({}).enqueue(tx, source, ['id']);
-    await active.enqueue(tx, source, []);
+    await queue({}).enqueue(tx, source, ['id'], observed);
+    await active.enqueue(tx, source, [], observed);
     expect(findMany).not.toHaveBeenCalled();
-    await active.enqueue(tx, source, ['id']);
+    await active.enqueue(tx, { id: 'source', name: 'DOU' }, ['id'], observed);
+    expect(findMany.mock.calls[0][0].where.OR[1].publishedAt.gte).toEqual(
+      new Date('2026-12-28T10:00:00Z'),
+    );
     expect(createMany).not.toHaveBeenCalled();
-    await active.enqueue(tx, source, ['id']);
+    await active.enqueue(tx, source, ['id'], observed);
     expect(findMany.mock.calls[1][0].where).toEqual({
       sourceId: 'source',
       externalId: { in: ['id'] },
+      OR: [
+        { publishedAt: null },
+        {
+          publishedAt: {
+            gte: new Date('2026-12-28T11:35:00Z'),
+            lte: new Date('2026-12-28T12:05:00Z'),
+          },
+        },
+      ],
       isActive: true,
       matchScore: { gte: 80 },
     });
     const snapshot = {
       jobId: 'job',
+      publicationKey: 'initial',
       subject: '[JobRadar] Frontend Developer — A',
       body: 'Frontend\r\nDeveloper — A\nDOU · 80/100\nREMOTE\nJobRadar: https://radar.example/jobs/job\nhttps://example.org',
     };

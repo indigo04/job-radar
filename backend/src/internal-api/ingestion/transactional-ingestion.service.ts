@@ -282,10 +282,11 @@ export class TransactionalIngestionService {
 
     switch (outcome.kind) {
       case 'COMPLETED':
-        // Only committed new vacancies can have added rows to the notification queue.
+        // A date advance can queue both channels even in an update-only run.
         if (
           !outcome.result.replayed &&
-          outcome.result.persistence.jobsCreated > 0
+          (outcome.result.persistence.jobsCreated > 0 ||
+            outcome.result.persistence.jobsUpdated > 0)
         )
           this.worker.wake();
         if (this.metrics) recordCompletion(this.metrics, outcome.result);

@@ -297,7 +297,10 @@ model Notification {
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 
-  @@unique([jobId, recipient])
+  /// A provider can republish a listing under its existing external ID.
+  publicationKey String @default("initial")
+
+  @@unique([jobId, channel, recipient, publicationKey])
   @@index([status, createdAt])
   @@index([channel, status, availableAt])
   @@map("notifications")

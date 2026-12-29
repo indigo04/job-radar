@@ -51,12 +51,12 @@ export function locationEligibility(
     );
   if (limited) return blocked;
   const remoteDenied =
-    /\b(?:no remote|not remote|remote (?:work )?(?:is )?not (?:available|allowed))\b|без віддаленої роботи/iu.test(
+    /\b(?:no remote|not remote|remote (?:work )?(?:is )?not (?:available|allowed))\b|\b(?:on[ -]?site|in[ -]?office|office[ -]?based)[ -]only\b|без віддаленої роботи|(?:тільки|лише) (?:з офісу|[ув] офісі)/iu.test(
       text,
     );
   const explicitRemote =
     formats.includes('REMOTE') ||
-    /fully remote|100% remote|work from anywhere|option to work remotely|можливість працювати віддалено|повністю віддален/iu.test(
+    /fully remote|100% remote|work from anywhere|option to work remotely|(?:\bor|\/) (?:fully )?remote\b|remote (?:work )?(?:or|\/) (?:on[ -]?site|office)|можливість працювати віддалено|повністю віддален/iu.test(
       text,
     );
   if (explicitRemote && !remoteDenied) {
@@ -68,7 +68,18 @@ export function locationEligibility(
       return { fit: null, reason: 'remote-region-to-confirm' };
     return { fit: 1, reason: 'remote' };
   }
-  if (formats.includes('OFFICE') || formats.includes('HYBRID') || remoteDenied)
+  // A provider can omit its structured format while explicitly requiring attendance.
+  // An optional office, occasional team events and employer addresses are insufficient.
+  const inPerson =
+    /\b(?:on[ -]?site at (?:our |the )?office|(?:role|position|job) is (?:fully |100% )?(?:on[ -]?site|office[ -]?based)|(?:must|required to) (?:work|be) (?:on[ -]?site|in (?:our |the )?office)|(?:on[ -]?site|office[ -]?based) (?:role|position))\b|обов[’']язкова присутність в офісі/iu.test(
+      text,
+    );
+  if (
+    formats.includes('OFFICE') ||
+    formats.includes('HYBRID') ||
+    remoteDenied ||
+    inPerson
+  )
     return blocked;
   return { fit: null, reason: 'location-to-confirm' };
 }

@@ -10,18 +10,25 @@ const env = {
 describe("same-origin browser API", () => {
   it("only forwards browser operations and preserves the versioned paths", () => {
     expect(browserRewrites(env)).toEqual(
-      ["auth/google", "auth/google/callback", "auth/logout", "profile"].map(
-        (path) => ({
-          source: "/api/v1/" + path,
-          destination: env.JOBRADAR_INTERNAL_API_URL + "/" + path,
-        }),
-      ),
+      [
+        "auth/google",
+        "auth/google/callback",
+        "auth/logout",
+        "profile",
+        "profile/history",
+        "profile/telegram",
+      ].map((path) => ({
+        source: "/api/v1/" + path,
+        destination: env.JOBRADAR_INTERNAL_API_URL + "/" + path,
+      })),
     );
   });
 
   it("leaves local routing intact and fails closed on a missing production base", () => {
     expect(browserRewrites({})).toEqual([]);
-    expect(() => browserRewrites({ VERCEL_ENV: "production" })).toThrow("JOBRADAR_API_URL");
+    expect(() => browserRewrites({ VERCEL_ENV: "production" })).toThrow(
+      "JOBRADAR_API_URL",
+    );
   });
 
   it.each([
@@ -35,8 +42,8 @@ describe("same-origin browser API", () => {
     "https://api.up.railway.app/api/v1?test=1",
     "https://api.up.railway.app/api/v1/internal",
   ])("rejects invalid destinations before building", (url) => {
-    expect(() => browserRewrites({ ...env, JOBRADAR_INTERNAL_API_URL: url })).toThrow(
-      "JOBRADAR_INTERNAL_API_URL",
-    );
+    expect(() =>
+      browserRewrites({ ...env, JOBRADAR_INTERNAL_API_URL: url }),
+    ).toThrow("JOBRADAR_INTERNAL_API_URL");
   });
 });

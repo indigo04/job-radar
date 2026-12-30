@@ -12,6 +12,7 @@ import {
 /** Retain edits across track changes and conflicts. Only confirmed saves advance the version. */
 export function useProfile(initial: ProfileSnapshot, endpoint: string) {
   const router = useRouter();
+  const [saved, setSaved] = useState(initial);
   const [snapshot, setSnapshot] = useState(initial);
   const [track, setTrack] = useState("");
   const [search, setSearch] = useState("");
@@ -70,6 +71,23 @@ export function useProfile(initial: ProfileSnapshot, endpoint: string) {
     setTarget(null);
   }
 
+  /** Keep the current optimistic version even when loading historical data. */
+  function restore(previous: ProfileSnapshot["profile"]) {
+    setSnapshot({ ...saved, profile: previous });
+    setStatus("Previous version loaded as a draft.");
+    setTrack("");
+    setSearch("");
+    setDirty(true);
+  }
+
+  function discard() {
+    setSnapshot(saved);
+    setDirty(false);
+    setTrack("");
+    setSearch("");
+    setStatus("Draft discarded.");
+  }
+
   async function save() {
     setSaving(true);
     setStatus("Updating vacancy scores…");
@@ -96,6 +114,7 @@ export function useProfile(initial: ProfileSnapshot, endpoint: string) {
       if (!response.ok) throw new Error();
       const result = await response.json();
       setDirty(false);
+      setSaved({ profile: result.profile, version: result.version });
       setSnapshot({ profile: result.profile, version: result.version });
       setStatus(
         result.rescored
@@ -110,6 +129,9 @@ export function useProfile(initial: ProfileSnapshot, endpoint: string) {
     }
   }
   return {
+    snapshot,
+    restore,
+    discard,
     roles,
     track,
     setTrack,

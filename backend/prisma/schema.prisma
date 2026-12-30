@@ -299,6 +299,8 @@ model Notification {
 
   /// A provider can republish a listing under its existing external ID.
   publicationKey String @default("initial")
+  /// Single owner-confirmed resend, never reset by queue workers.
+  manualRetryAt DateTime?
 
   @@unique([jobId, channel, recipient, publicationKey])
   @@index([status, createdAt])
@@ -311,6 +313,8 @@ model OwnerProfile {
   id        String   @id
   version   String
   profile   Json
+  /// Previous snapshots, newest first. Updated under the same version guard.
+  history Json @default("[]")
   updatedAt DateTime @updatedAt
 
   @@map("owner_profiles")

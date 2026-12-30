@@ -13,7 +13,7 @@ On the dashboard, **Jobico**, **Company careers**, **Web3.career**, **FindWeb3**
 
 ## Vercel
 
-Set the project root to `frontend`. For Production, set `JOBRADAR_API_URL=/api/v1` and `JOBRADAR_INTERNAL_API_URL=https://my-api-production.up.railway.app/api/v1` at build time and runtime. Rebuild after changing either value. Replace the example hostname with the generated Railway public domain. The build validates the Railway address and configures four [browser rewrites](src/lib/hosting.ts). Sign-in, callback, logout and profile updates share the Vercel origin. Server reads use the Railway address and allow 90 seconds for a cold start. See the [deployment guide](../deploy/README.md) for OAuth and smoke checks.
+Set the project root to `frontend`. For Production, set `JOBRADAR_API_URL=/api/v1` and `JOBRADAR_INTERNAL_API_URL=https://my-api-production.up.railway.app/api/v1` at build time and runtime. Rebuild after changing either value. Replace the example hostname with the generated Railway public domain. The build validates the Railway address and configures six [browser rewrites](src/lib/hosting.ts). Sign-in, callback, logout and profile updates share the Vercel origin. Server reads use the Railway address and allow 90 seconds for a cold start. See the [deployment guide](../deploy/README.md) for OAuth and smoke checks.
 
 ## Local development
 
@@ -67,6 +67,10 @@ Use a [writable profile](../backend/README.md#owner-profile-api). Open [Profile]
 - The trash button in **Edit** asks for confirmation before removing a skill from every role in the draft. Each role needs at least one explicit skill. Add a replacement first if the last one is locked.
 
 All edits stay local until you save. English, experience and location preferences are preserved.
+
+Open **Version history** for an on-demand comparison of names, levels and roles. **Load as draft** stages the entire previous profile, including its other preferences. Save or discard existing changes first. **Discard draft** returns to the last confirmed profile. **Save & rescore** uses the current version guard, including after a restore.
+
+**Telegram deliveries** requests the latest 20 delivery records for the configured chat. Review any failed attempt against the chat before confirming a single retry. Reopen the panel to refresh status. The browser never receives the Telegram token, chat ID or message body.
 
 Adding or editing a skill changes the draft. The save button stays visible while changes are pending. Reloading or closing the tab can trigger a browser warning. Select **Save & rescore** and wait for confirmation before leaving the tab. Reopen **Vacancies** to see updated scores. If a save conflicts, reload the current profile and review the changes. If scoring fails after a successful save, save again to retry. A session expiry prompts you to sign in again. **Sign out** revokes the backend session.
 

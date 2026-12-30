@@ -166,6 +166,9 @@ test('local stack supports private SSR and preserves edited skills across restar
     const second = await boot({...seed, sharedSkills: ['TypeScript']});
     const restarted = second.get(MatchingService);
     assert.deepEqual(await restarted.currentProfile(), {profile: changed, version: saved.version});
+    const history = await restarted.history();
+    assert.equal(history.length,1);
+    assert.deepEqual(history[0].profile,seed);
     await assert.rejects(restarted.saveProfile(initial.version, seed), {status: 409});
     await second.close();
   `);

@@ -4,9 +4,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
-import { renameSync, rmSync, writeFileSync } from 'node:fs';
+import { archive, localHistory, replaceFile } from './history.js';
 import { ConfigService } from '@nestjs/config';
 import { isDeepStrictEqual } from 'node:util';
 import type { Prisma } from '../generated/prisma/client.js';
@@ -62,6 +62,13 @@ export class MatchingService {
     return this.database ? this.database.read() : this.localSnapshot();
   }
 
+  /** Return previous versions separately so scoring and ordinary reads stay lightweight. */
+  async history() {
+    if (this.database) return this.database.history();
+    this.localSnapshot();
+    return localHistory(resolve(import.meta.dirname, '../..', this.path!));
+  }
+
   /** Detect external edits and protect the checked-in example from browser writes. */
   private localSnapshot() {
     const profile = readProfile(this.path);
@@ -96,21 +103,16 @@ export class MatchingService {
   private saveLocal(version: string, profile: MatchingProfile) {
     if (!this.path?.endsWith('.local.json'))
       throw new ConflictException('Configure a local profile for editing');
-    if (this.localSnapshot().version !== version)
+    const current = this.localSnapshot();
+    if (current.version !== version)
       throw new ConflictException('Reload the profile before saving');
     const path = resolve(import.meta.dirname, '../..', this.path);
-    const temp = path + '.' + randomUUID();
-    try {
-      writeFileSync(temp, JSON.stringify(profile, null, 2) + '\n', {
-        mode: 0o600,
-        flag: 'wx',
-      });
-      renameSync(temp, path);
-      this.profile = profile;
-      return this.localSnapshot();
-    } finally {
-      rmSync(temp, { force: true });
-    }
+    // Archive first so an interrupted save can never lose the original profile.
+    const history = archive(localHistory(path), current.profile, profile);
+    replaceFile(path + '.history.local.json', history);
+    replaceFile(path, profile);
+    this.profile = profile;
+    return this.localSnapshot();
   }
 
   /** Rank just the jobs observed in this transaction after their skill relations have been written. */

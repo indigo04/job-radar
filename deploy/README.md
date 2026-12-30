@@ -70,7 +70,7 @@ JOBRADAR_API_URL=/api/v1
 JOBRADAR_INTERNAL_API_URL=https://my-api.up.railway.app/api/v1
 ```
 
-The [external rewrites](https://vercel.com/docs/rewrites) cover only `/auth/google`, `/auth/google/callback`, `/auth/logout` and `/profile` under `/api/v1`. The browser receives host-only secure cookies on the Vercel origin. Server Components forward only the session to the trusted backend. Never add Google, scraper, database, Observe or delivery secrets to Vercel. Rebuild after changing either URL.
+The [external rewrites](https://vercel.com/docs/rewrites) cover only `/auth/google`, `/auth/google/callback`, `/auth/logout`, `/profile`, `/profile/history` and `/profile/telegram` under `/api/v1`. The browser receives host-only secure cookies on the Vercel origin. Server Components forward only the session to the trusted backend. Never add Google, scraper, database, Observe or delivery secrets to Vercel. Rebuild after changing either URL.
 
 ## 5. Verify and start collection
 
@@ -92,6 +92,8 @@ node --env-file=.env.production dist/main.js once DJINNI DOU
 6. Enable the two independent schedules below. Avoid running the standalone timer alongside them.
 
 ### Verify alerts and telemetry
+
+Apply `20261230094500_profile_and_delivery_history` with the API release before using the new profile panels. Existing snapshots and delivery statuses remain intact. Verify that anonymous requests to both new routes return 401. Check the delivery list against the owner's chat before requesting any resend.
 
 1. Note when the new API deployment becomes healthy. Verify migration `20261228114500_publication_alerts` before enabling publication alerts. Check both `"jobsCreated"` and `"jobsUpdated"` in `scrape_runs`. Fresh new listings and same-ID renewals with a publication date advance of at least 24 hours that pass the [eligibility checks](../backend/README.md#owner-notifications) produce deliveries. An empty queue after a run with no new matches is expected.
 2. Compare the job IDs with the [delivery history](../backend/README.md#owner-notifications). Look for one `SENT` row per enabled channel and `publicationKey`. Confirm receipt in the owner's inbox and private chat. Check the next import for duplicates. Never insert fake vacancies in production.

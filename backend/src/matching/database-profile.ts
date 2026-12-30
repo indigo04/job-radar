@@ -1,3 +1,4 @@
+import { archive, historySchema } from './history.js';
 import { ConflictException } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import type { Prisma } from '../generated/prisma/client.js';
@@ -30,16 +31,37 @@ export class DatabaseProfile {
 
   /** Read within the source lock during scoring so an old instance cannot reuse stale skills. */
   async read(client: Storage = this.db) {
-    const row = await client.ownerProfile.findUniqueOrThrow({ where: { id } });
+    const row = await client.ownerProfile.findUniqueOrThrow({
+      where: { id },
+      select: { version: true, profile: true },
+    });
     return { version: row.version, profile: profileSchema.parse(row.profile) };
+  }
+
+  /** Read prior states only for an authenticated history request. */
+  async history() {
+    const row = await this.db.ownerProfile.findUniqueOrThrow({
+      where: { id },
+      select: { history: true },
+    });
+    return historySchema.parse(row.history);
   }
 
   /** Compare and swap in a single statement, including when the same draft is saved twice. */
   async save(version: string, profile: MatchingProfile) {
+    const row = await this.db.ownerProfile.findUniqueOrThrow({
+      where: { id },
+      select: { profile: true, history: true },
+    });
+    const history = archive(
+      row.history,
+      profileSchema.parse(row.profile),
+      profile,
+    );
     const data = { profile, version: revision() };
     const result = await this.db.ownerProfile.updateMany({
       where: { id, version },
-      data,
+      data: { ...data, history },
     });
     if (!result.count)
       throw new ConflictException('Reload the profile before saving');

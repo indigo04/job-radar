@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ConfigService } from '@nestjs/config';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { archive } from './history.js';
 import { MatchingService } from './matching.service.js';
 import { scoreVacancy } from './score.js';
 import { profileSchema, readProfile, type MatchingProfile } from './profile.js';
@@ -235,7 +236,9 @@ describe('matching persistence', () => {
     const profile = { ...sample, sharedSkills: ['Elixir'] };
     const vacancy = { ...job, id: 'one', skills: [{ name: 'Elixir' }] };
     tx.job.findMany.mockResolvedValue([vacancy]);
-    tx.ownerProfile.findUniqueOrThrow.mockResolvedValue({ version, profile });
+    tx.ownerProfile.findUniqueOrThrow
+      .mockResolvedValueOnce({ version, profile: sample, history: [] })
+      .mockResolvedValue({ version, profile, history: [] });
     tx.ownerProfile.updateMany
       .mockResolvedValueOnce({ count: 1 })
       .mockResolvedValueOnce({ count: 0 });
@@ -244,8 +247,17 @@ describe('matching persistence', () => {
     expect(saved.rescored).toBe(true);
     expect(tx.ownerProfile.updateMany).toHaveBeenCalledWith({
       where: { id: 'owner', version },
-      data: { version: saved.version, profile },
+      data: {
+        version: saved.version,
+        profile,
+        history: [{ profile: sample, replacedAt: expect.any(String) }],
+      },
     });
+    const previous = tx.ownerProfile.updateMany.mock.calls[0][0].data.history;
+    tx.ownerProfile.findUniqueOrThrow.mockResolvedValueOnce({
+      history: previous,
+    });
+    expect(await service.history()).toEqual(previous);
     const data = scoreVacancy(vacancy, profile);
     expect(data).not.toEqual(scoreVacancy(vacancy, sample));
     expect(tx.job.update).toHaveBeenCalledWith({ where: { id: 'one' }, data });
@@ -332,6 +344,7 @@ describe('owner profile editing', () => {
         service,
       );
       const origin = 'https://owner.example';
+      expect(await api.history('session')).toEqual([]);
       const initial = await api.get('session');
       expect(auth.owner).toHaveBeenCalledWith('session');
       expect(initial.profile).toEqual(sample);
@@ -365,8 +378,29 @@ describe('owner profile editing', () => {
         rescored: true,
       });
       expect(tx.job.findMany).toHaveBeenCalledTimes(2);
+      const history = await api.history('session');
+      expect(history).toEqual([
+        { profile: sample, replacedAt: expect.any(String) },
+      ]);
+      const restored = await api.save('session', origin, {
+        version: current.version,
+        profile: history[0].profile,
+      });
+      expect(restored.profile).toEqual(sample);
+      expect((await api.history('session'))[0].profile).toEqual(profile);
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }
   });
+});
+
+it('retains the latest twenty changes and rejects invalid historical profiles', () => {
+  const old = Array.from({ length: 20 }, (_, i) => ({
+    profile: sample,
+    replacedAt: new Date(i).toISOString(),
+  }));
+  const recent = archive(old, sample, { ...sample, sharedSkills: ['Redis'] });
+  expect(recent).toHaveLength(20);
+  expect(recent.slice(1)).toEqual(old.slice(0, 19));
+  expect(() => archive([{}], sample, sample)).toThrow();
 });

@@ -277,3 +277,117 @@ it("prevents alias collisions and renames one skill across all assigned roles", 
   ]);
   expect(snapshot.profile.tracks[0].skills).toEqual(["React"]);
 });
+
+const before = {
+  replacedAt: "2026-12-22T10:00:00.000Z",
+  profile: {
+    tracks: [
+      { role: "FULLSTACK", experienceMonths: 8, skills: ["Node", "Docker"] },
+    ],
+    sharedSkills: [],
+    skillLevels: { Docker: "basic" },
+  },
+};
+it("previews changes, keeps a restore reversible and saves against the latest version", async () => {
+  const request = mount();
+  request.mockResolvedValue(json([before]));
+  click("Version history");
+  await screen.findByText(/Before .*2 skills/);
+  fireEvent.click(screen.getByText(/Before .*2 skills/));
+  expect(screen.getByText(/Docker · basic/)).toBeDefined();
+  expect(screen.getByText(/Full-stack 8 months/)).toBeDefined();
+  click("Load as draft");
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(screen.getByLabelText("Docker level").textContent).toBe("Basic");
+  request.mockResolvedValue(json([{ ...before, profile: snapshot.profile }]));
+  click("Version history");
+  await screen.findByText(/Save or discard/);
+  fireEvent.click(screen.getByText(/Before .*3 skills/));
+  expect(button("Load as draft").disabled).toBe(true);
+  click("Discard draft");
+  expect(screen.queryByLabelText("Docker level")).toBeNull();
+  click("Version history");
+  request.mockResolvedValueOnce(json([before]));
+  click("Version history");
+  await screen.findByText(/Before .*2 skills/);
+  fireEvent.click(screen.getByText(/Before .*2 skills/));
+  click("Load as draft");
+  request.mockResolvedValueOnce(
+    json({ version: "latest", profile: before.profile, rescored: true }),
+  );
+  click("Save & rescore");
+  await screen.findByText("Profile and scores updated.");
+  expect(JSON.parse(request.mock.calls.at(-1)![1]!.body as string)).toEqual({
+    version: "old",
+    profile: before.profile,
+  });
+});
+it("opens private activity only on demand and handles unavailable or empty histories", async () => {
+  const request = mount();
+  expect(request).not.toHaveBeenCalled();
+  request
+    .mockResolvedValueOnce(json([]))
+    .mockResolvedValueOnce(failed(409))
+    .mockResolvedValueOnce(failed(401))
+    .mockResolvedValueOnce(json([]));
+  click("Version history");
+  await screen.findByText(/No previous versions/);
+  expect(request).toHaveBeenCalledWith(
+    api + "/profile/history",
+    expect.objectContaining({ credentials: "include", cache: "no-store" }),
+  );
+  click("Telegram deliveries");
+  await screen.findByText("Telegram is disabled.");
+  click("Version history");
+  await screen.findByText(/Could not load activity/);
+  click("Telegram deliveries");
+  await screen.findByText(/No Telegram deliveries/);
+  click("Telegram deliveries");
+  expect(screen.queryByText(/No Telegram deliveries/)).toBeNull();
+});
+it.each([true, false])(
+  "requires a missing message confirmation and locks the retry after submission (%s)",
+  async (success) => {
+    const request = mount();
+    const receipt = {
+      id: "row",
+      updatedAt: before.replacedAt,
+      title: "Engineer",
+      company: "Orbit",
+      attempts: 1,
+      status: "FAILED",
+      reason: "Delivery unconfirmed",
+      retried: false,
+    };
+    request.mockResolvedValueOnce(
+      json([
+        receipt,
+        { ...receipt, id: "sent", status: "SENT", retried: true, reason: null },
+      ]),
+    );
+    click("Telegram deliveries");
+    await screen.findByText("Manual retry used");
+    click("Review retry");
+    click("Cancel");
+    expect(request).toHaveBeenCalledOnce();
+    click("Review retry");
+    request.mockResolvedValueOnce(
+      success ? json({ queued: true }) : failed(409),
+    );
+    click("Missing, retry once");
+    await screen.findByText(success ? /Retry queued/ : /Retry unconfirmed/);
+    expect(screen.queryByText("Review retry")).toBeNull();
+    expect(request).toHaveBeenLastCalledWith(
+      api + "/profile/telegram",
+      expect.objectContaining({
+        method: "PUT",
+        credentials: "include",
+        body: JSON.stringify({
+          id: "row",
+          updatedAt: before.replacedAt,
+          confirmedMissing: true,
+        }),
+      }),
+    );
+  },
+);

@@ -1,4 +1,9 @@
-import { profile, readProfile, saveProfile } from '../openapi/owner.js';
+import {
+  readHistory,
+  profile,
+  readProfile,
+  saveProfile,
+} from '../openapi/owner.js';
 import {
   BadRequestException,
   Body,
@@ -29,6 +34,15 @@ export class ProfileController {
   async get(@Headers('cookie') cookie: string | undefined) {
     await this.auth.owner(cookie);
     return this.matching.currentProfile();
+  }
+
+  /** Read private backups on demand, never in the public vacancy API. */
+  @Get('history')
+  @readHistory
+  @Header('Cache-Control', 'private, no-store')
+  async history(@Headers('cookie') cookie: string | undefined) {
+    await this.auth.owner(cookie);
+    return this.matching.history();
   }
 
   /** Validate owner, browser origin and the complete profile before updating it. */

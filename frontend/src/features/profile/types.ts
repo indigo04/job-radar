@@ -5,7 +5,7 @@ export type ProfileSnapshot = {
   profile: {
     sharedSkills: Skill[];
     skillLevels?: Record<string, string>;
-    tracks: { role: string; skills: Skill[] }[];
+    tracks: { role: string; skills: Skill[]; experienceMonths?: number }[];
     english?: string;
   };
 };

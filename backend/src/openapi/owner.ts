@@ -8,6 +8,11 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { z } from 'zod';
+import { historySchema } from '../matching/history.js';
+import {
+  retryTelegramSchema,
+  receiptsSchema,
+} from '../notifications/telegram.schema.js';
 import { profileUpdateSchema } from '../matching/profile.js';
 import { body, failure, ok, ownerSession, schema } from './common.js';
 
@@ -15,6 +20,10 @@ export const ownerSchemas = {
   Owner: schema(
     z.strictObject({ name: z.string().nullable(), email: z.email() }),
   ),
+  ProfileHistory: schema(historySchema),
+  TelegramReceipts: schema(receiptsSchema),
+  RetryTelegram: schema(retryTelegramSchema),
+  QueuedTelegram: schema(z.strictObject({ queued: z.literal(true) })),
   ProfileSnapshot: schema(profileUpdateSchema),
   SavedProfile: schema(
     profileUpdateSchema.extend({
@@ -112,6 +121,39 @@ export const logout = applyDecorators(
 export const profile = applyDecorators(
   ApiTags('Matching profile'),
   ownerSession,
+);
+export const readHistory = applyDecorators(
+  ApiOperation({
+    summary: 'Read up to 20 previous profile snapshots, newest first',
+  }),
+  ok(
+    'ProfileHistory',
+    'Load a snapshot as a draft and save it with the current version to restore.',
+  ),
+  failure(404, 'No matching profile configured.'),
+);
+export const readTelegram = applyDecorators(
+  ApiOperation({ summary: 'Review recent Telegram delivery attempts' }),
+  ok('TelegramReceipts', 'Latest 20 updates for the configured chat.'),
+  failure(409, 'Telegram is disabled.'),
+);
+export const retryTelegram = applyDecorators(
+  ApiOperation({ summary: 'Request a single owner-confirmed Telegram resend' }),
+  origin,
+  invalidOrigin,
+  body(
+    'RetryTelegram',
+    'Check the private chat first. A missing receipt may mean the message was already delivered.',
+  ),
+  ok(
+    'QueuedTelegram',
+    'The worker will recheck vacancy eligibility before delivering.',
+  ),
+  failure(400, 'Missing confirmation or invalid delivery metadata.'),
+  failure(
+    409,
+    'Telegram is disabled or the failed attempt is no longer available.',
+  ),
 );
 export const readProfile = applyDecorators(
   ApiOperation({ summary: 'Read the current matching profile and version' }),

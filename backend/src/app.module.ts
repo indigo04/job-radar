@@ -1,3 +1,4 @@
+import { TelegramController } from './notifications/telegram.controller.js';
 import { ProfileController } from './matching/profile.controller.js';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
@@ -28,6 +29,7 @@ import { InternalApiModule } from './internal-api/internal-api.module.js';
     JobsController,
     OwnerAuthController,
     ProfileController,
+    TelegramController,
   ],
 
   providers: [AppService, JobsReadGuard, OwnerAuthService],

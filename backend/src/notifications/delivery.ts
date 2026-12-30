@@ -17,8 +17,8 @@ export type DeliveryResult =
   | { kind: 'retry'; reason: string; delay: number };
 
 /** A lost acknowledgement is safe to retry only for the idempotent email transport. */
-function uncertain(target: Destination): DeliveryResult {
-  const reason = 'Delivery unconfirmed';
+function uncertain(target: Destination, detail: string): DeliveryResult {
+  const reason = 'Delivery unconfirmed: ' + detail;
   return target.channel === 'EMAIL'
     ? { kind: 'retry', reason, delay: 0 }
     : { kind: 'uncertain', reason };
@@ -80,7 +80,7 @@ export async function deliver(
       };
     }
     if (response.status >= 500 || response.status === 408)
-      return uncertain(target);
+      return uncertain(target, 'HTTP ' + response.status);
     if (!response.ok)
       return {
         kind: 'failed',
@@ -89,8 +89,34 @@ export async function deliver(
     const schema = target.channel === 'EMAIL' ? emailReceipt : telegramReceipt;
     return schema.safeParse(receipt).success
       ? { kind: 'sent' }
-      : uncertain(target);
-  } catch {
-    return uncertain(target);
+      : uncertain(target, 'invalid acknowledgement');
+  } catch (error) {
+    // Only failures known to precede a connection are safe to replay for Telegram.
+    // Never persist URLs, chat identifiers, raw exception messages or provider bodies.
+    const cause = error instanceof TypeError ? error.cause : null;
+    const connection = z
+      .object({
+        code: z.enum([
+          'ENOTFOUND',
+          'EAI_AGAIN',
+          'ECONNREFUSED',
+          'ENETUNREACH',
+          'EHOSTUNREACH',
+          'UND_ERR_CONNECT_TIMEOUT',
+        ]),
+      })
+      .safeParse(cause);
+    if (connection.success)
+      return {
+        kind: 'retry',
+        reason: 'Connection failed: ' + connection.data.code,
+        delay: 0,
+      };
+    return uncertain(
+      target,
+      error instanceof Error && error.name === 'TimeoutError'
+        ? 'request timeout'
+        : 'network error',
+    );
   }
 }

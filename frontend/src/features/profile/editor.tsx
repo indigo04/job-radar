@@ -7,6 +7,7 @@ import { SkillRow } from "./skill-row";
 import { SkillToolbar } from "./skill-toolbar";
 import type { ProfileSnapshot } from "./types";
 import { memberships, skillKey } from "./skills";
+import { Activity } from "./activity";
 import { useProfile } from "./use-profile";
 
 /** The list is read-only until a single add or edit dialog opens. */
@@ -18,6 +19,9 @@ export function Editor({
   endpoint: string;
 }) {
   const {
+    snapshot,
+    restore,
+    discard,
     roles,
     track,
     setTrack,
@@ -54,10 +58,20 @@ export function Editor({
         <span>{status}</span>
         {dirty && !saving && (
           <span className="ml-1 text-bright">
-            Use Save &amp; rescore before leaving this page.
+            Use Save &amp; rescore before leaving this page.{" "}
+            <button className="min-h-11 underline" onClick={discard}>
+              Discard draft
+            </button>
           </span>
         )}
       </p>
+      <Activity
+        key={snapshot.version}
+        current={snapshot.profile}
+        locked={dirty || saving}
+        endpoint={endpoint}
+        restore={restore}
+      />
       <fieldset disabled={saving} className={panel + " col-span-full"}>
         <SkillToolbar
           roles={roles}

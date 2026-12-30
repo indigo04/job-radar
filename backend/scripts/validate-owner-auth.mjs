@@ -131,6 +131,9 @@ await withIngestionFixture(async ({ baseUrl, prisma, persistence }) => {
       name: null,
     });
     assert.equal((await request('/profile')).status, 401);
+    assert.equal((await request('/profile/history')).status, 401);
+    assert.equal((await request('/profile/telegram')).status, 401);
+    assert.equal((await request('/profile/telegram',{method:'PUT'})).status,401);
     const snapshot = await request('/profile', { headers });
     assert.equal(snapshot.status, 200);
     assert.equal(snapshot.headers.get('cache-control'), 'private, no-store');
@@ -155,6 +158,9 @@ await withIngestionFixture(async ({ baseUrl, prisma, persistence }) => {
     const result = await saved.json();
     assert.equal(result.rescored, true);
     assert.deepEqual(JSON.parse(readFileSync(profilePath, 'utf8')), profile);
+    const previous=await request('/profile/history',{headers});
+    assert.match(previous.headers.get('cache-control'),/no-store/);
+    assert.deepEqual((await previous.json()).map(item=>item.profile),[data.profile]);
     assert.notEqual(result.version, data.version);
     assert.deepEqual(await (await request('/profile', { headers })).json(), {
       version: result.version,

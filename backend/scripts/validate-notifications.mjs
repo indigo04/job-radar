@@ -20,6 +20,7 @@ Object.assign(process.env, {
   TELEGRAM_CHAT_ID: '123456',
   TELEGRAM_BOT_TOKEN: '123:local',
 });
+const {TelegramController}=await import('../dist/notifications/telegram.controller.js');
 const calls = [];
 const request = globalThis.fetch;
 // Intercept all delivery traffic in this validator process, including unexpected targets.
@@ -244,6 +245,32 @@ await withIngestionFixture(
       // An empty outbox must leave both Railway and Neon free to sleep.
       assert.equal(await notifications.poll(), Infinity);
       assert.equal(calls.length, 3);
+      // Model an unconfirmed Telegram response. Two tabs must yield exactly one
+      // additional attempt for the same chat and never touch the email receipt.
+      const failed = await prisma.notification.update({
+        where: {id:retry.id},
+        data: {status:'FAILED',sentAt:null,errorMessage:'Delivery unconfirmed'},
+      });
+      const review = new TelegramController(
+        {owner:async()=>{},checkOrigin:()=>{}},prisma,
+        {targets:[{channel:'TELEGRAM',recipient:failed.recipient}]}, notifications,
+      );
+      const [receipt]=await review.list();
+      assert.equal(receipt.status,'FAILED');
+      assert.equal(receipt.retried,false);
+      assert.equal(Object.hasOwn(receipt,'recipient'),false);
+      const resend=()=>review.retry('owner','local',{
+        id:receipt.id,updatedAt:receipt.updatedAt,confirmedMissing:true,
+      });
+      const attempts=await Promise.allSettled([resend(),resend()]);
+      assert.equal(attempts.filter(r=>r.status==='fulfilled').length,1);
+      assert.equal(attempts.find(r=>r.status==='rejected').reason.getStatus(),409);
+      await notifications.poll();
+      const [delivered]=await review.list();
+      assert.equal(delivered.status,'SENT');
+      assert.equal(delivered.retried,true);
+      assert.equal(calls.length,4);
+      assert.equal(calls[3].url,'https://api.telegram.org/bot123:local/sendMessage');
       await verifyAutomaticDelivery(
         { baseUrl, prisma, notifications },
         automatic,

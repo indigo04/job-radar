@@ -244,7 +244,10 @@ describe('notification provider contracts', () => {
     for (let i = 0; i < 2; i++)
       expect(await deliver(chatTarget, letter)).toEqual({
         kind: 'uncertain',
-        reason: 'Delivery unconfirmed',
+        reason:
+          i === 0
+            ? 'Delivery unconfirmed: invalid acknowledgement'
+            : 'Delivery unconfirmed: network error',
       });
   });
 });
@@ -489,4 +492,35 @@ it('keeps partial stack matches at 50 while rejecting neutral scores, tool-only 
       criteria: { ...evidence.criteria, role: { assessed: true, points: 0 } },
     }),
   ).toBe(false);
+});
+
+it.each(['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'UND_ERR_CONNECT_TIMEOUT'])(
+  'retries a failed Telegram connection before submission: %s',
+  async (code) => {
+    const { service, findFirst, row, updateMany } = worker(telegram);
+    findFirst.mockResolvedValue(row);
+    http.mockRejectedValueOnce(
+      new TypeError('redact token', { cause: { code } }),
+    );
+    await service.poll();
+    expect(updateMany.mock.calls[1][0].data).toMatchObject({
+      status: 'PENDING',
+      errorMessage: 'Connection failed: ' + code,
+    });
+  },
+);
+it('never replays ambiguous disconnects or request timeouts', async () => {
+  http
+    .mockRejectedValueOnce(
+      new TypeError('secret', { cause: { code: 'ECONNRESET' } }),
+    )
+    .mockRejectedValueOnce(
+      Object.assign(new Error('secret'), { name: 'TimeoutError' }),
+    );
+  for (const reason of ['network error', 'request timeout']) {
+    expect(await deliver(chatTarget, letter)).toEqual({
+      kind: 'uncertain',
+      reason: 'Delivery unconfirmed: ' + reason,
+    });
+  }
 });

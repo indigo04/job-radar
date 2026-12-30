@@ -47,6 +47,7 @@ describe('ScraperService integration', () => {
     lastSuccessAt: null,
   }));
   const api = {
+    duePublications: vi.fn().mockResolvedValue({ targets: [] }),
     getSources: vi
       .fn<BackendApiClientService['getSources']>()
       .mockResolvedValue({ sources }),
@@ -129,6 +130,7 @@ describe('ScraperService integration', () => {
     expect(result.status).toBe('SUCCESS');
 
     expect(result.source).toBe(JobSource.DJINNI);
+    expect(api.duePublications).not.toHaveBeenCalled();
 
     expect(result.counts.fetched).toBe(0);
 
@@ -205,6 +207,8 @@ describe('ScraperService integration', () => {
       expect(api.acquire).toHaveBeenCalledBefore(djinni);
       expect(djinni).toHaveBeenCalledBefore(api.complete);
       expect(api.complete).toHaveBeenCalledBefore(dou);
+      expect(api.duePublications.mock.calls).toEqual([[D]]);
+      expect(dou).toHaveBeenCalledBefore(api.duePublications);
       const inputs = api.acquire.mock.calls.map(([input]) => input);
       expect(new Set(inputs.map((input) => input.requestId)).size).toBe(2);
       expect(new Set(inputs.map((input) => input.leaseToken)).size).toBe(2);

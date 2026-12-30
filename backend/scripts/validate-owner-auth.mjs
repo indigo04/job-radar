@@ -158,9 +158,14 @@ await withIngestionFixture(async ({ baseUrl, prisma, persistence }) => {
     const result = await saved.json();
     assert.equal(result.rescored, true);
     assert.deepEqual(JSON.parse(readFileSync(profilePath, 'utf8')), profile);
-    const previous=await request('/profile/history',{headers});
-    assert.match(previous.headers.get('cache-control'),/no-store/);
-    assert.deepEqual((await previous.json()).map(item=>item.profile),[data.profile]);
+    const history = async () => {
+      const previous = await request('/profile/history', { headers });
+      assert.equal(previous.status, 200);
+      assert.match(previous.headers.get('cache-control'), /no-store/);
+      return (await previous.json()).map((item) => item.profile);
+    };
+    const archived = await history();
+    assert.deepEqual(archived, [data.profile]);
     assert.notEqual(result.version, data.version);
     assert.deepEqual(await (await request('/profile', { headers })).json(), {
       version: result.version,
@@ -173,6 +178,18 @@ await withIngestionFixture(async ({ baseUrl, prisma, persistence }) => {
     const detail = await request('/jobs/' + list.items[0].id, { headers });
     assert.equal(detail.status, 200);
     assert.equal((await detail.json()).matchDetails.role, 'BACKEND');
+    // Restore the archived content using the current revision and retain the displaced profile.
+    const restore = await update(frontend, {
+      version: result.version,
+      profile: archived[0],
+    });
+    assert.equal(restore.status, 200);
+    const restored = await restore.json();
+    assert.equal(restored.rescored, true);
+    assert.notEqual(restored.version, result.version);
+    assert.deepEqual(restored.profile, data.profile);
+    assert.deepEqual(await history(), [profile, data.profile]);
+    assert.equal((await update(frontend, { version: result.version, profile })).status, 409);
     assert.equal((await request('/internal/health', { headers })).status, 401);
     const logout = (origin) =>
       request('/auth/logout', {

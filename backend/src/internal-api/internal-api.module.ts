@@ -1,3 +1,4 @@
+import { PublicationChecksController } from './publication-checks.controller.js';
 import { NotificationWorker } from '../notifications/notification-worker.js';
 import { NotificationQueue } from '../notifications/notification-queue.js';
 import { MatchingService } from '../matching/matching.service.js';
@@ -28,6 +29,7 @@ import { ScrapeRunLeaseService } from './lease/scrape-run-lease.service.js';
   imports: [ConfigModule],
 
   controllers: [
+    PublicationChecksController,
     InternalHealthController,
     InternalSourcesController,
     InternalScrapeRunsController,

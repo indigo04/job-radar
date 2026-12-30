@@ -172,6 +172,16 @@ The read API groups visible postings before computing totals and pagination in a
 - `activityAt` is null for a single posting. For groups it is the latest publication or first observation. Routine refreshes do not advance it.
 - Each new eligible (source, external ID) pair retains its own notification and direct link per channel. Grouping the existing inventory never creates alerts. Run `npm run validate:publications` after `npm run validate:lease-acquisition` to verify three postings, archived links, filters and mocked deliveries.
 
+### Publication lifecycle
+
+The migration `20261230104000_publication_lifecycle` adds nullable page evidence and a lookup index. Existing rows keep their current visibility. The two internal POST routes require the scraper bearer key and accept only enabled Djinni and DOU sources for processing.
+
+- `/api/v1/internal/publications/due` selects up to three active postings last seen at least six hours ago. Unchecked pages come first, followed by the oldest check at least 24 hours old.
+- `/api/v1/internal/publications/report` locks the same source as ingestion. It verifies eligibility, posting identity, URL, title and both timestamps. Each accepted result records the check time and status. Only `CLOSED` changes visibility. A replay or a newer feed observation makes the old report a no-op.
+- An import of a previously closed ID clears the closure and restores the link. Reopening alone leaves delivery history untouched. The existing rules for a new publication still apply.
+
+Run `npm run validate:lease-acquisition` then `npm run validate:publications` on the isolated local database to exercise the protected routes, grouped links, stale reports and silent reopening.
+
 ## Project setup
 
 Follow the [root setup](../README.md#run-locally) to install packages, create the development environment, generate Prisma Client and apply the database migrations. Run the commands below from `backend/`.

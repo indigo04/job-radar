@@ -15,9 +15,16 @@ import {
   scrapeRunIdSchema,
 } from './backend-api.schemas.js';
 
-/** Only the four internal operations can receive the backend credential. */
+import type {
+  PublicationSource,
+  PublicationReport,
+} from './publication-check.schema.js';
+
+/** Only the allowlisted internal operations can receive the backend credential. */
 export type BackendApiRequest =
   | { operation: 'sources' }
+  | { operation: 'due'; body: { source: PublicationSource } }
+  | { operation: 'report'; body: PublicationReport }
   | { operation: 'acquire'; body: AcquireScrapeRunInput }
   | { operation: 'heartbeat'; runId: string; body: HeartbeatScrapeRunInput }
   | {
@@ -30,6 +37,9 @@ export type BackendApiRequest =
 /** Construct a relative route from fixed segments and a validated UUID. */
 function route(request: BackendApiRequest): string {
   switch (request.operation) {
+    case 'due':
+    case 'report':
+      return '/internal/publications/' + request.operation;
     case 'sources':
       return '/internal/sources';
     case 'acquire':

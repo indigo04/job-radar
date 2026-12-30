@@ -66,6 +66,26 @@ function setup() {
   };
 }
 describe('Job and skill persistence', () => {
+  it('reopens an unchanged closed publication without creating a new alert', async () => {
+    const { combined, tx, records, enqueue } = setup();
+    records.findMany.mockResolvedValueOnce([
+      { ...stored, isActive: false, statusCheckResult: 'CLOSED' },
+    ]);
+    expect(await combined.persist(tx, source, [job], now)).toMatchObject({
+      jobsUpdated: 1,
+      jobsCreated: 0,
+    });
+    expect(records.update).toHaveBeenCalledWith({
+      where: { id: stored.id },
+      data: expect.objectContaining({
+        isActive: true,
+        statusCheckedAt: null,
+        statusCheckResult: null,
+        lastSeenAt: now,
+      }),
+    });
+    expect(enqueue).toHaveBeenCalledWith(tx, source, [], now);
+  });
   it.each([
     [null, '2026-12-01T00:00:00Z', false],
     ['2026-11-01', undefined, false],

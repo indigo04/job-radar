@@ -28,6 +28,19 @@ export class HttpService {
     private readonly axiosService: Pick<AxiosService, 'get'>,
   ) {}
 
+  /** Inspect one original page without following redirects or retrying failures. */
+  async getListing(url: string): Promise<string> {
+    const response = await firstValueFrom(
+      this.axiosService.get<string>(url, {
+        maxRedirects: 0,
+        responseType: 'text',
+        timeout: 5000,
+        maxContentLength: 2 * 1024 * 1024,
+      }),
+    );
+    return response.data;
+  }
+
   /**
    * Retry eligible transport failures and respect Retry-After within the wait budget.
    * Never retry a 429 without guidance.

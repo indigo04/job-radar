@@ -1,3 +1,11 @@
+import {
+  publicationRequest,
+  publicationTargets,
+  publicationReport,
+  publicationReceipt,
+  type PublicationSource,
+  type PublicationReport,
+} from './publication-check.schema.js';
 import { Inject, Injectable } from '@nestjs/common';
 import type { z } from 'zod';
 
@@ -96,6 +104,22 @@ export class BackendApiClientService {
       }
     }
     return this.transport.request(request, schema);
+  }
+
+  /** Request a bounded set of immutable page snapshots. */
+  duePublications(source: PublicationSource) {
+    return this.request(
+      { operation: 'due', body: parseRequest(publicationRequest, { source }) },
+      publicationTargets,
+    );
+  }
+
+  /** Safe to retry because each applied check invalidates its own snapshot. */
+  reportPublications(report: PublicationReport) {
+    return this.request(
+      { operation: 'report', body: parseRequest(publicationReport, report) },
+      publicationReceipt,
+    );
   }
 
   /** Return the full registry, including disabled providers and nullable timestamps. */

@@ -68,7 +68,7 @@ Use a [writable profile](../backend/README.md#owner-profile-api). Open [Profile]
 
 All edits stay local until you save. English, experience and location preferences are preserved.
 
-Open **Version history** for an on-demand comparison of names, levels and roles. **Load as draft** stages the entire previous profile, including its other preferences. Save or discard existing changes first. **Discard draft** returns to the last confirmed profile. **Save & rescore** uses the current version guard, including after a restore.
+Open **Version history** for an on-demand comparison of names, levels and roles. **Load as draft** stages the entire previous profile, including its other preferences. Save or discard existing changes first. **Discard draft** returns to the last confirmed profile. **Save & rescore** uses the current version guard, including after a restore. Saving a loaded snapshot without edits keeps the original ordering and inline skill levels intact.
 
 **Telegram deliveries** requests the latest 20 delivery records for the configured chat. Review any failed attempt against the chat before confirming a single retry. Reopen the panel to refresh status. The browser never receives the Telegram token, chat ID or message body.
 

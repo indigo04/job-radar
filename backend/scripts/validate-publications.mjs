@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import {
+  API_KEY,
   fixtures,
   getSource,
   withIngestionFixture,
@@ -97,11 +98,87 @@ await withIngestionFixture(
         assert.deepEqual(detail.publications, page.items[0].publications);
       }
       assert.equal((await read('?page=2&pageSize=1')).items.length, 0);
-      await prisma.job.update({
-        where: { id: ids[0] },
-        data: { isActive: false },
+      // Exercise protected page checks against the same three grouped postings.
+      const post = async (action, body) => {
+        const response = await local(
+          baseUrl + '/internal/publications/' + action,
+          {
+            method: 'POST',
+            redirect: 'error',
+            headers: {
+              authorization: 'Bearer ' + API_KEY,
+              'content-type': 'application/json',
+            },
+            body: JSON.stringify(body),
+          },
+        );
+        assert.equal(response.status, 200);
+        return response.json();
+      };
+      const due = () => post('due', { source: 'DOU' });
+      const { targets } = await due();
+      assert.deepEqual(
+        targets.map((row) => row.id),
+        [ids[2], ids[0]],
+      );
+      const checks = targets.map((target, i) => ({
+        ...target,
+        result: i ? 'CLOSED' : 'UNKNOWN',
+      }));
+      assert.deepEqual(await post('report', { source: 'DJINNI', checks }), {
+        applied: 0,
       });
-      assert.equal((await read('/' + ids[2])).publications.length, 2);
+      const report = () => post('report', { source: 'DOU', checks });
+      assert.deepEqual(await report(), { applied: 2 });
+      assert.deepEqual(await report(), { applied: 0 });
+      assert.deepEqual(await due(), { targets: [] });
+      assert.deepEqual(
+        (await read('/' + ids[2])).publications.map((p) => p.id),
+        ids.slice(1),
+      );
+      assert.equal((await read('')).total, 1);
+      // Advance a day for the inconclusive visit and confirm the last two closures.
+      const yesterday = new Date(Date.now() - 86_400_000);
+      await prisma.job.update({
+        where: { id: ids[2] },
+        data: { statusCheckedAt: yesterday },
+      });
+      assert.deepEqual(await report(), { applied: 0 });
+      for (const source of ['DOU', 'DJINNI']) {
+        const next = await post('due', { source });
+        assert.equal(next.targets.length, 1);
+        assert.deepEqual(
+          await post('report', {
+            source,
+            checks: [{ ...next.targets[0], result: 'CLOSED' }],
+          }),
+          { applied: 1 },
+        );
+        assert.equal((await read('')).total, source === 'DOU' ? 1 : 0);
+      }
+      // Simulate a feed return that has already aged past the six-hour threshold.
+      const observed = new Date(Date.now() - 7 * 3_600_000);
+      const result = await prisma.$transaction((tx) =>
+        persistence.persist(tx, dou, [rows[2]], observed),
+      );
+      assert.equal(result.jobsUpdated, 1);
+      assert.deepEqual(await report(), { applied: 0 });
+      assert.equal((await read('/' + ids[0])).publications.length, 1);
+      const returned = await due();
+      assert.equal(returned.targets.length, 1);
+      assert.equal(returned.targets[0].lastSeenAt, observed.toISOString());
+      assert.equal(returned.targets[0].statusCheckedAt, null);
+      assert.deepEqual(
+        await post('report', {
+          source: 'DOU',
+          checks: [{ ...returned.targets[0], result: 'LISTED' }],
+        }),
+        { applied: 1 },
+      );
+      assert.deepEqual(await due(), { targets: [] });
+      assert.equal((await read('')).total, 1);
+      await notifications.poll();
+      assert.equal(messages.length, 6);
       console.log(
         'One card, three original links, six mock deliveries and no alerts on repeat imports.',
       );

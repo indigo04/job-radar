@@ -40,6 +40,20 @@ describe('HttpService', () => {
     );
   }
 
+  it('uses a single bounded request for page checks and refuses redirects', async () => {
+    getMock.mockReturnValueOnce(of(createResponse('<h1>Title</h1>')));
+    expect(await service.getListing(url)).toBe('<h1>Title</h1>');
+    expect(getMock).toHaveBeenCalledWith(url, {
+      maxRedirects: 0,
+      timeout: 5000,
+      responseType: 'text',
+      maxContentLength: 2097152,
+    });
+    getMock.mockReturnValueOnce(throwError(() => createHttpError(503)));
+    await expect(service.getListing(url)).rejects.toThrow('HTTP 503');
+    expect(getMock).toHaveBeenCalledTimes(2);
+  });
+
   beforeEach(() => {
     vi.useFakeTimers();
 

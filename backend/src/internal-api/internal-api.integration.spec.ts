@@ -1,3 +1,5 @@
+import { PrismaModule } from '../prisma/prisma.module.js';
+import { PrismaService } from '../prisma/prisma.service.js';
 import { NotificationWorker } from '../notifications/notification-worker.js';
 import { MatchingService } from '../matching/matching.service.js';
 import 'reflect-metadata';
@@ -36,10 +38,12 @@ describe('Internal API authentication', () => {
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
-      imports: [InternalApiModule],
+      imports: [PrismaModule, InternalApiModule],
 
       controllers: [PublicTestController],
     })
+      .overrideProvider(PrismaService)
+      .useValue({})
       .overrideProvider(ConfigService)
       .useValue({
         get: (name: string) =>
@@ -71,6 +75,19 @@ describe('Internal API authentication', () => {
   afterAll(async () => {
     await app?.close();
   });
+
+  it.each(['due', 'report'])(
+    'protects and validates publication %s requests',
+    async (action) => {
+      const path = '/api/v1/internal/publications/' + action;
+      await request(app.getHttpServer()).post(path).send({}).expect(401);
+      await request(app.getHttpServer())
+        .post(path)
+        .set('Authorization', 'Bearer ' + VALID_KEY)
+        .send({ source: 'JOBICO' })
+        .expect(400);
+    },
+  );
 
   it('accepts a valid API key', async () => {
     const response = await request(app.getHttpServer())

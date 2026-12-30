@@ -149,6 +149,24 @@ async function expectHttp(request, status, code) {
 /** Compare the public registry, including nullable timestamps, with committed rows. */
 async function checkRegistry(client) {
   const { sources } = await client.getSources();
+  assert.deepEqual(await client.duePublications('DOU'), { targets: [] });
+  assert.deepEqual(
+    await client.reportPublications({
+      source: 'DOU',
+      checks: [
+        {
+          id: randomUUID(),
+          externalId: '1',
+          title: 'Developer',
+          url: 'https://jobs.dou.ua/companies/test/vacancies/1/',
+          lastSeenAt: new Date().toISOString(),
+          statusCheckedAt: null,
+          result: 'CLOSED',
+        },
+      ],
+    }),
+    { applied: 0 },
+  );
   assert.equal(sources.length, fixtures.size);
   assert.deepEqual(
     new Set(sources.map(({ name }) => name)),

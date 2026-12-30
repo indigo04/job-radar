@@ -25,6 +25,7 @@ interface ChangedJob {
   readonly id: string;
   readonly externalId: string;
   readonly snapshot: JobSnapshot;
+  readonly reopen: boolean;
 }
 
 /**
@@ -117,7 +118,9 @@ export class JobPersistenceService {
         throw new Error('Job observation precedes its lastSeenAt');
       }
 
-      if (hasJobSnapshotChanged(existing, snapshot)) {
+      // A feed observation supersedes a previous closure, even for unchanged text.
+      const reopen = existing.statusCheckResult === 'CLOSED';
+      if (hasJobSnapshotChanged(existing, snapshot) || reopen) {
         // Compare the provider's dates, never the time elapsed since our last scrape.
         // Filling in a missing date or correcting a typo is not a new publication.
         if (
@@ -129,6 +132,7 @@ export class JobPersistenceService {
           republishedExternalIds.push(incoming.externalId);
         toUpdate.push({
           id: existing.id,
+          reopen,
           externalId: existing.externalId,
           snapshot,
         });
@@ -159,6 +163,9 @@ export class JobPersistenceService {
 
         data: {
           ...changed.snapshot,
+          ...(changed.reopen
+            ? { isActive: true, statusCheckedAt: null, statusCheckResult: null }
+            : {}),
 
           lastSeenAt: observedAt,
         },

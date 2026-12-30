@@ -20,7 +20,8 @@ export function useProfile(initial: ProfileSnapshot, endpoint: string) {
   const [target, setTarget] = useState<string | null>(null);
   const [status, setStatus] = useState("");
   const [saving, setSaving] = useState(false);
-  const [dirty, setDirty] = useState(false);
+  const [draft, setDraft] = useState<"edit" | "restore" | null>(null);
+  const dirty = draft !== null;
 
   // A failed request or a revision conflict must leave the unsaved draft protected.
   useEffect(() => {
@@ -66,7 +67,7 @@ export function useProfile(initial: ProfileSnapshot, endpoint: string) {
         setSearch("");
     }
     setSnapshot({ ...snapshot, profile: withSkills(profile, items) });
-    setDirty(true);
+    setDraft("edit");
     setStatus("Unsaved changes");
     setTarget(null);
   }
@@ -77,12 +78,12 @@ export function useProfile(initial: ProfileSnapshot, endpoint: string) {
     setStatus("Previous version loaded as a draft.");
     setTrack("");
     setSearch("");
-    setDirty(true);
+    setDraft("restore");
   }
 
   function discard() {
     setSnapshot(saved);
-    setDirty(false);
+    setDraft(null);
     setTrack("");
     setSearch("");
     setStatus("Draft discarded.");
@@ -96,10 +97,12 @@ export function useProfile(initial: ProfileSnapshot, endpoint: string) {
         method: "PUT",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...snapshot,
-          profile: withSkills(profile, entries),
-        }),
+        // Only normalize edited skills. Preserve the exact order and inline levels of a restore or retry.
+        body: JSON.stringify(
+          draft === "edit"
+            ? { ...snapshot, profile: withSkills(profile, entries) }
+            : snapshot,
+        ),
       });
       if (response.status === 401 || response.status === 403) {
         router.replace("/");
@@ -113,7 +116,7 @@ export function useProfile(initial: ProfileSnapshot, endpoint: string) {
       }
       if (!response.ok) throw new Error();
       const result = await response.json();
-      setDirty(false);
+      setDraft(null);
       setSaved({ profile: result.profile, version: result.version });
       setSnapshot({ profile: result.profile, version: result.version });
       setStatus(

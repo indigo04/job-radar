@@ -22,6 +22,7 @@ import {
 } from './scrape-execution-summary.js';
 import { AdapterRegistryService } from '../adapters/adapter-registry.service.js';
 
+import { PublicationMonitor } from './publication-monitor.js';
 import { JobSource } from '../common/enums/job.enums.js';
 
 import type { JobSourceAdapter } from '../common/interfaces/job-source-adapter.interface.js';
@@ -284,6 +285,7 @@ export class ScraperService {
     >,
     @Inject(BackendApiClientService)
     private readonly client: BackendApiClientService,
+    @Inject(PublicationMonitor) private readonly monitor: PublicationMonitor,
   ) {}
 
   /**
@@ -362,6 +364,17 @@ export class ScraperService {
       sourceResults.push(result);
 
       this.logSourceResult(runId, result);
+    }
+
+    // Finish all feed imports and notification scheduling before inspecting older pages.
+    if (trigger !== 'MANUAL') {
+      for (const item of sourceResults) {
+        if (
+          item.status === 'SUCCESS' &&
+          (item.source === JobSource.DJINNI || item.source === JobSource.DOU)
+        )
+          await this.monitor.review(item.source);
+      }
     }
 
     const counts = summarizeSourceResults(sourceResults);

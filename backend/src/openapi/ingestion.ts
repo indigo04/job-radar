@@ -1,3 +1,9 @@
+import {
+  publicationRequest,
+  publicationTargets,
+  publicationReport,
+  publicationReceipt,
+} from '../internal-api/schemas/publication-check.schema.js';
 import { applyDecorators } from '@nestjs/common';
 import {
   ApiOperation,
@@ -31,6 +37,10 @@ const renewal = {
 };
 
 export const ingestionSchemas = {
+  PublicationRequest: schema(publicationRequest),
+  PublicationTargets: schema(publicationTargets),
+  PublicationReport: schema(publicationReport),
+  PublicationReceipt: schema(publicationReceipt),
   InternalHealth: schema(z.strictObject({ status: z.literal('ok') })),
   SourceRegistry: schema(
     z.strictObject({
@@ -94,6 +104,33 @@ export const sources = applyDecorators(
       'List sources including disabled providers and freshness timestamps',
   }),
   ok('SourceRegistry', 'Only successful collections advance lastSuccessAt.'),
+);
+export const duePublications = applyDecorators(
+  ApiOperation({
+    summary:
+      'Find up to three active listings absent for six hours and unchecked for a day',
+  }),
+  body('PublicationRequest', 'Use after a successful scheduled import.'),
+  ok(
+    'PublicationTargets',
+    'Visit the original pages independently of the feed.',
+  ),
+  failure(400, 'Invalid source.', 'ValidationError'),
+);
+export const reportPublications = applyDecorators(
+  ApiOperation({
+    summary:
+      'Record original page evidence and hide explicitly closed listings',
+  }),
+  body(
+    'PublicationReport',
+    'Echo each snapshot with the inspection result. Use UNKNOWN for ambiguous or unavailable pages.',
+  ),
+  ok(
+    'PublicationReceipt',
+    'Count of applied results. Stale and duplicate checks are ignored.',
+  ),
+  failure(400, 'Invalid publication evidence.', 'ValidationError'),
 );
 const leaseErrors = applyDecorators(
   ApiResponse({

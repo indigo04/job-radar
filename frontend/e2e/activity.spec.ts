@@ -58,3 +58,46 @@ test("previews a previous profile and reviews a missing receipt at 320px", async
   );
   expect(writes).toEqual([]);
 });
+
+/** A restored snapshot must survive the browser save path without a second skill normalization. */
+test("saves an archived profile exactly against the current revision", async ({
+  page,
+  baseURL,
+}) => {
+  await authenticate(page, baseURL!);
+  const profile = {
+    english: "B1",
+    sharedSkills: [],
+    tracks: [
+      { role: "FRONTEND", skills: ["React", "TypeScript"] },
+      {
+        role: "FULLSTACK",
+        experienceMonths: 12,
+        skills: [{ name: "Docker", level: "basic" }, "TypeScript", "React"],
+      },
+    ],
+  };
+  const writes: unknown[] = [];
+  await page.route("**/api/v1/profile/history", (route) =>
+    route.fulfill({
+      json: [{ replacedAt: "2026-12-30T10:00:00.000Z", profile }],
+    }),
+  );
+  await page.route("**/api/v1/profile", async (route) => {
+    const request = route.request();
+    if (request.method() !== "PUT") return route.fallback();
+    writes.push(request.postDataJSON());
+    await route.fulfill({ json: { version: "next", profile, rescored: true } });
+  });
+  await page.goto("/account/profile");
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await click("Version history");
+  await page.locator("summary").filter({ hasText: "Before" }).click();
+  await click("Load as draft");
+  await expect(page.getByLabel("Docker level")).toHaveText("Basic");
+  expect(writes).toHaveLength(0);
+  await click("Save & rescore");
+  await expect(page.getByText("Profile and scores updated.")).toBeVisible();
+  expect(writes).toEqual([{ version: "test", profile }]);
+});

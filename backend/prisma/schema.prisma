@@ -163,6 +163,13 @@ model Source {
   @@map("sources")
 }
 
+/// Evidence from an independent visit to the original listing.
+enum PublicationCheck {
+  LISTED
+  CLOSED
+  UNKNOWN
+}
+
 /// Current normalized snapshot, uniquely identified by the provider and its external ID.
 model Job {
   id         String @id @default(uuid())
@@ -197,6 +204,9 @@ model Job {
   matchDetails Json?
 
   isActive Boolean @default(true)
+  /// Independent of feed observations. Unknown results must never hide a vacancy.
+  statusCheckedAt DateTime?
+  statusCheckResult PublicationCheck?
 
   publishedAt DateTime?
   firstSeenAt DateTime  @default(now())
@@ -211,6 +221,7 @@ model Job {
   @@index([workFormat])
   @@index([matchScore])
   @@index([isActive, publishedAt])
+  @@index([sourceId, isActive, statusCheckedAt, lastSeenAt])
   @@index([firstSeenAt])
   @@map("jobs")
 }

@@ -42,6 +42,12 @@ To preview Robota.ua without writing to the backend, run `npm --prefix scraper r
 
 For each requested source, the scraper checks local configuration and the backend registry, acquires a lease, and renews it during collection. It submits normalized jobs, counters and per-record issues. The backend uses the source and external ID to identify a vacancy and reports how many were created, updated or unchanged. A repeated completion for the same run and payload returns the original receipt. [Database schema](backend/prisma/schema.prisma) · [Scraper guide](scraper/README.md#run-the-scraper)
 
+## How closed vacancies leave the dashboard
+
+After successful scheduled imports, JobRadar [checks original Djinni and DOU pages](scraper/README.md#original-listing-checks) for postings absent from the feed for at least six hours. Only an explicit inactive label on the matching page hides a link. Other active links keep the vacancy visible. Once the last link closes, the card disappears. No records or notification history are deleted.
+
+A returning posting with the same ID becomes visible again if it still matches the profile. Returning alone creates no new alert. A new ID or a publication date advanced by at least 24 hours follows the normal freshness and matching rules. Other providers retain their previous behavior.
+
 ## Rank vacancies
 
 Copy the [example profile](backend/matching-profile.example.json) to `backend/matching-profile.local.json`, enter your skills by career track, and set `MATCHING_PROFILE_PATH=matching-profile.local.json` in `backend/.env`. The local profile is ignored by Git. Add or remove skills in a track or in the shared list. Use one profile-wide `"skillLevels": {"React":"advanced"}` map for proficiency. For a Ukraine-based search, `REMOTE_OR_RELOCATION` hides explicit geographic conflicts and office-only or hybrid jobs without a relocation option. A missing library such as Pixi.js can lower a score without hiding the vacancy. A choice of frontend frameworks counts once. Restart the backend after editing the file manually. The dashboard updates skills and scores directly. New observations are scored automatically. To apply the current profile to previously stored vacancies, run the following from the repository root with PostgreSQL running.

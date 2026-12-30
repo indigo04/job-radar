@@ -322,6 +322,37 @@ it("previews changes, keeps a restore reversible and saves against the latest ve
     profile: before.profile,
   });
 });
+it("restores historical ordering and inline levels without normalizing a retry", async () => {
+  const request = mount();
+  const profile = {
+    sharedSkills: [],
+    tracks: [
+      { role: "FRONTEND", skills: ["React", "TypeScript"] },
+      {
+        role: "FULLSTACK",
+        skills: [{ name: "Docker", level: "basic" }, "TypeScript", "React"],
+      },
+    ],
+  };
+  request
+    .mockResolvedValueOnce(json([{ ...before, profile }]))
+    .mockResolvedValueOnce(json({ version: "next", profile, rescored: false }))
+    .mockResolvedValueOnce(json({ version: "latest", profile, rescored: true }));
+  click("Version history");
+  fireEvent.click(await screen.findByText(/Before .*3 skills/));
+  click("Load as draft");
+  click("Save & rescore");
+  await screen.findByText(/retry scoring/);
+  click("Save & rescore");
+  await screen.findByText("Profile and scores updated.");
+  expect(
+    request.mock.calls.slice(1).map(([, init]) => JSON.parse(String(init?.body))),
+  ).toEqual([
+    { version: "old", profile },
+    { version: "next", profile },
+  ]);
+});
+
 it("opens private activity only on demand and handles unavailable or empty histories", async () => {
   const request = mount();
   expect(request).not.toHaveBeenCalled();

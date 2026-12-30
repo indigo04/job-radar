@@ -57,6 +57,12 @@ Use the [installation and recovery guide](../deploy/README.md#automatic-collecti
 
 The local tick checks each 20-minute time window. Both normal checks and the fallback skip successes younger than 15 minutes. Failed or unfinished attempts get a 15-minute cooldown. The local tick also backs off for 15 minutes after a feed failure, during which the fallback can still use the full adapter. Feed hints never enter the database. A full run still validates source enablement, acquires a lease, renews it and confirms persistence. A skip is a normal scheduled outcome. A failed or partial import exits nonzero. Scheduling alone does not enable notifications.
 
+### Original listing checks
+
+After all imports, a successful scheduled Djinni or DOU result triggers a separate check of up to three older listings per provider. Manual collections, diagnostics and skipped, partial or failed sources skip these checks. The scraper calls `POST /api/v1/internal/publications/due` and reports inspected snapshots to `POST /api/v1/internal/publications/report`. The backend credential stays on the internal transport.
+
+The public client checks the provider hostname, path and external ID before each request. It waits two seconds between requests and uses a five-second timeout, a 2 MiB limit and no redirects or retries. An exact title with Djinni’s inactive badge or DOU’s inactive suffix means `CLOSED`. An exact title alone means `LISTED`. An unexpected page or failed request means `UNKNOWN` and leaves the link visible. A transport failure stops further requests to that provider for this batch. Failures here leave completed imports intact.
+
 ### Optional external clock
 
 Run `npm run build:timer` to bundle the isolated [Neon trigger handler](src/timer/index.ts) into `dist/timer/index.mjs`. This build uses esbuild and the Neon trigger SDK from the development dependencies. The Mac and GitHub CLI processes never import the timer. Follow the [external timer guide](../deploy/README.md#external-timer) for the dispatch secret and schedule. Do not add the dispatch token to the scraper environment.

@@ -151,6 +151,12 @@ Use the private production environment from section 5 with `SCRAPER_ENABLED_SOUR
 
 Both use the backend registry, per-source leases and idempotent ingestion. See the [CLI guide](../scraper/README.md#automatic-collection) for timing, signal limitations and failure handling. The schedules are targets. RSS publication, device sleep, network latency and runner queues affect actual freshness. Each full cycle makes up to 5 Djinni requests and 28 DOU requests before retries. Robota.ua adds one request per search page and one per unique developer listing that needs fresh details. The original Web3 feeds add seven Ashby and four Lever requests per cycle. Company careers adds nine index or board requests plus selected HTML details. Web3.career uses four category pages and FindWeb3 one index plus selected details. Jobico uses one XML request per eligible run. These estimates exclude retries. Keep the two-second provider delay. Check for rate limits and monitor Railway usage and [Neon compute](https://neon.com/docs/introduction/plans). Checking PostgreSQL every five minutes can prevent suspension even when there are no new jobs.
 
+### Roll out original listing checks
+
+Deploy the backend with migration `20261230104000_publication_lifecycle` before updating the Mac release and GitHub runner. No new credentials, timers or historical sends are needed. Allow up to three additional original page requests per successful scheduled Djinni or DOU import. Inspect `publications.checked` for the provider, attempted results and applied count. A smaller count can indicate a newer observation or a duplicate report. Investigate `publications.check_failed` separately from feed failures. Confirm that only explicitly closed links disappear and that subsequent imports of the same posting restore it without repeating an alert.
+
+To pause page checks, revert the scraper to its previous release. Keep the additive database migration in place. This preserves existing checks and leaves feed collection running.
+
 ### Install on macOS
 
 From a reviewed checkout with Node 26 and the production build, run these commands in a new shell at the repository root. The agent uses a private release copy so local builds cannot interrupt it. Only the environment file is linked. Keep its permissions at 600. No administrator access is required.

@@ -90,6 +90,50 @@ function setup() {
 afterEach(() => vi.restoreAllMocks());
 
 describe('BackendApiClientService', () => {
+  it('validates publication checks on both sides of the internal transport', async () => {
+    const { client, send, reply } = setup();
+    const target = {
+      id: runId,
+      title: job.title,
+      url: job.url,
+      externalId: job.externalId,
+      lastSeenAt: lease.startedAt,
+      statusCheckedAt: null,
+    };
+    reply({ targets: [target] });
+    expect(await client.duePublications(source)).toEqual({ targets: [target] });
+    const report = {
+      source: 'DOU' as const,
+      checks: [{ ...target, result: 'UNKNOWN' as const }],
+    };
+    reply({ applied: 1 });
+    expect(await client.reportPublications(report)).toEqual({ applied: 1 });
+    expect(
+      send.mock.calls.map(([r]) => [
+        r.method,
+        r.url,
+        JSON.parse(String(r.data)) as unknown,
+      ]),
+    ).toEqual([
+      [
+        'POST',
+        'https://example.org/api/v1/internal/publications/due',
+        { source },
+      ],
+      [
+        'POST',
+        'https://example.org/api/v1/internal/publications/report',
+        report,
+      ],
+    ]);
+    expect(() => client.reportPublications({ source, checks: [] })).toThrow(
+      BackendApiError,
+    );
+    reply({ targets: [{ ...target, lastSeenAt: null }] });
+    await expect(client.duePublications(source)).rejects.toThrow(
+      BackendApiError,
+    );
+  });
   it('returns disabled sources and nullable timestamps without local filtering', async () => {
     const { client, send, reply } = setup();
     const registry = {

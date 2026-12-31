@@ -96,7 +96,7 @@ it.each(['UNKNOWN', 'LISTED', 'CLOSED'] as const)(
 );
 
 it('rejects other providers, oversized batches and unsupported status values', () => {
-  expect(publicationRequest.safeParse({ source: 'JOBICO' }).success).toBe(
+  expect(publicationRequest.safeParse({ source: 'WORK_UA' }).success).toBe(
     false,
   );
   for (const checks of [

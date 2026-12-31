@@ -174,7 +174,7 @@ The read API groups visible postings before computing totals and pagination in a
 
 ### Publication lifecycle
 
-The migration `20261230104000_publication_lifecycle` adds nullable page evidence and a lookup index. Existing rows keep their current visibility. The two internal POST routes require the scraper bearer key and accept only enabled Djinni and DOU sources for processing.
+The migration `20261230104000_publication_lifecycle` adds nullable page evidence and a lookup index. Existing rows keep their current visibility. The two internal POST routes require the scraper bearer key and support Djinni, DOU, Robota.ua, Jobico, Ashby Web3, Lever Web3, Web3.career, FindWeb3 and company careers. Disabled sources return no targets and accept no changes. Work.ua is outside this contract. The expanded source list uses the same migration.
 
 - `/api/v1/internal/publications/due` selects up to three active postings last seen at least six hours ago. Unchecked pages come first, followed by the oldest check at least 24 hours old.
 - `/api/v1/internal/publications/report` locks the same source as ingestion. It verifies eligibility, posting identity, URL, title and both timestamps. Each accepted result records the check time and status. Only `CLOSED` changes visibility. A replay or a newer feed observation makes the old report a no-op.

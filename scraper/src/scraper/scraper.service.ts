@@ -369,10 +369,7 @@ export class ScraperService {
     // Finish all feed imports and notification scheduling before inspecting older pages.
     if (trigger !== 'MANUAL') {
       for (const item of sourceResults) {
-        if (
-          item.status === 'SUCCESS' &&
-          (item.source === JobSource.DJINNI || item.source === JobSource.DOU)
-        )
+        if (item.status === 'SUCCESS' && item.source !== JobSource.WORK_UA)
           await this.monitor.review(item.source);
       }
     }

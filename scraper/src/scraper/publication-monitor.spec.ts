@@ -1,7 +1,8 @@
 import { Logger } from '@nestjs/common';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import * as timing from '../common/utils/delay.js';
-import { PublicationMonitor, inspectListing } from './publication-monitor.js';
+import { PublicationMonitor } from './publication-monitor.js';
+import { inspectPage as inspectListing } from './publication-evidence.js';
 
 const target = {
   id: '550e8400-e29b-41d4-a716-446655440000',
@@ -17,11 +18,19 @@ function setup(targets: (typeof target)[]) {
   const reportPublications = vi.fn().mockResolvedValue({ applied: 1 });
   const duePublications = vi.fn().mockResolvedValue({ targets });
   const getListing = vi.fn().mockResolvedValue(inactive);
+  const getJobicoListing = vi.fn();
   const monitor = new PublicationMonitor(
     { duePublications, reportPublications },
-    { getListing },
+    { getListing, getJobicoListing },
   );
-  return { monitor, reportPublications, duePublications, getListing, pause };
+  return {
+    monitor,
+    reportPublications,
+    duePublications,
+    getListing,
+    getJobicoListing,
+    pause,
+  };
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -102,3 +111,67 @@ describe('Original listing status', () => {
     expect(reportPublications).not.toHaveBeenCalled();
   });
 });
+
+it('checks Robota status via the public API and isolates invalid JSON', async () => {
+  const row = { ...target, url: 'https://robota.ua/company7/vacancy42' };
+  const { monitor, getListing, reportPublications } = setup([row, row]);
+  getListing
+    .mockResolvedValueOnce('{"id":42,"notebookId":7,"isActive":false}')
+    .mockResolvedValueOnce('malformed');
+  await monitor.review('ROBOTA_UA');
+  expect(getListing).toHaveBeenCalledWith(
+    'https://api.rabota.ua/vacancy/?id=42',
+  );
+  expect(reportPublications).toHaveBeenCalledWith({
+    source: 'ROBOTA_UA',
+    checks: [
+      { ...row, result: 'CLOSED' },
+      { ...row, result: 'UNKNOWN' },
+    ],
+  });
+});
+it('checks the Jobico slug without requesting the tracking URL', async () => {
+  const row = {
+    ...target,
+    url: 'https://jobico.io/jobs/web-dev?utm_source=feed',
+    externalId: 'abcdef123456abcdef123456',
+  };
+  const { monitor, getListing, getJobicoListing, reportPublications } = setup([
+    row,
+  ]);
+  getJobicoListing.mockResolvedValue({
+    jsonrpc: '2.0',
+    id: 1,
+    result: { structuredContent: { found: false } },
+  });
+  await monitor.review('JOBICO');
+  expect(getListing).not.toHaveBeenCalled();
+  expect(getJobicoListing).toHaveBeenCalledExactlyOnceWith('web-dev');
+  expect(reportPublications).toHaveBeenCalledWith({
+    source: 'JOBICO',
+    checks: [{ ...row, result: 'CLOSED' }],
+  });
+});
+it.each([
+  ['WEB3_CAREER', 'https://web3.career/web-dev/42', 410, 'CLOSED'],
+  ['WEB3_CAREER', 'https://web3.career/web-dev/42', 404, 'UNKNOWN'],
+  ['WEB3_CAREER', 'https://web3.career/web-dev/42', undefined, 'UNKNOWN'],
+  ['ROBOTA_UA', 'https://robota.ua/company7/vacancy42', 410, 'UNKNOWN'],
+  ['DOU', 'https://jobs.dou.ua/companies/test/vacancies/42/', 410, 'UNKNOWN'],
+  ['DJINNI', target.url, 410, 'UNKNOWN'],
+] as const)(
+  'limits permanent removal to canonical expanded pages for %s %s %s',
+  async (source, url, status, result) => {
+    const row = { ...target, url };
+    const { monitor, getListing, reportPublications } = setup([row]);
+    getListing.mockRejectedValue({
+      isAxiosError: true,
+      response: status ? { status } : undefined,
+    });
+    await monitor.review(source);
+    expect(reportPublications).toHaveBeenCalledWith({
+      source,
+      checks: [{ ...row, result }],
+    });
+  },
+);

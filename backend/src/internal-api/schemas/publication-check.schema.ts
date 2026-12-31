@@ -2,7 +2,17 @@ import { z } from 'zod';
 
 /** Snapshot fields tie evidence to a single posting and version. */
 export const publicationRequest = z.strictObject({
-  source: z.enum(['DJINNI', 'DOU']),
+  source: z.enum([
+    'DJINNI',
+    'DOU',
+    'ROBOTA_UA',
+    'JOBICO',
+    'ASHBY_WEB3',
+    'LEVER_WEB3',
+    'CAREERS',
+    'WEB3_CAREER',
+    'FIND_WEB3',
+  ]),
 });
 const target = z.strictObject({
   id: z.uuid(),

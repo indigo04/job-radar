@@ -84,7 +84,7 @@ describe('Internal API authentication', () => {
       await request(app.getHttpServer())
         .post(path)
         .set('Authorization', 'Bearer ' + VALID_KEY)
-        .send({ source: 'JOBICO' })
+        .send({ source: 'WORK_UA' })
         .expect(400);
     },
   );

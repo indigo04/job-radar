@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { HttpService as AxiosService } from '@nestjs/axios';
-import { isAxiosError } from 'axios';
+import axios, { isAxiosError } from 'axios';
 import { firstValueFrom } from 'rxjs';
 import type { AxiosRequestConfig } from 'axios';
 import { HTTP_CONFIG } from './http.config.js';
@@ -27,6 +27,29 @@ export class HttpService {
     @Inject(AxiosService)
     private readonly axiosService: Pick<AxiosService, 'get'>,
   ) {}
+
+  /** Read only the public Jobico get_job method. No backend credentials or tracking URLs. */
+  async getJobicoListing(slug: string): Promise<unknown> {
+    const reply = await axios.post<unknown>(
+      'https://jobico.io/api/mcp',
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'get_job', arguments: { slug } },
+      },
+      {
+        headers: {
+          Accept: 'application/json, text/event-stream',
+          'User-Agent': 'JobRadar/1.0',
+        },
+        timeout: 5000,
+        maxRedirects: 0,
+        maxContentLength: 2097152,
+      },
+    );
+    return reply.data;
+  }
 
   /** Inspect one original page without following redirects or retrying failures. */
   async getListing(url: string): Promise<string> {

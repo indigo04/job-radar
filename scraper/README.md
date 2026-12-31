@@ -59,9 +59,18 @@ The local tick checks each 20-minute time window. Both normal checks and the fal
 
 ### Original listing checks
 
-After all imports, a successful scheduled Djinni or DOU result triggers a separate check of up to three older listings per provider. Manual collections, diagnostics and skipped, partial or failed sources skip these checks. The scraper calls `POST /api/v1/internal/publications/due` and reports inspected snapshots to `POST /api/v1/internal/publications/report`. The backend credential stays on the internal transport.
+After the imports in a scheduled run, each successful source can trigger up to three older posting checks. All nine supported integrations use this mechanism. Manual collections, diagnostics and skipped, partial or failed sources skip these checks. The scraper calls `POST /api/v1/internal/publications/due` and reports inspected snapshots to `POST /api/v1/internal/publications/report`. The backend credential stays on the internal transport.
 
-The public client checks the provider hostname, path and external ID before each request. It waits two seconds between requests and uses a five-second timeout, a 2 MiB limit and no redirects or retries. An exact title with Djinni’s inactive badge or DOU’s inactive suffix means `CLOSED`. An exact title alone means `LISTED`. An unexpected page or failed request means `UNKNOWN` and leaves the link visible. A transport failure stops further requests to that provider for this batch. Failures here leave completed imports intact.
+The public client checks the provider hostname, path and identifier format before each request. It waits two seconds between requests and uses a five-second timeout, a 2 MiB limit and no redirects or retries.
+
+| Source | Evidence for hiding an individual link |
+| --- | --- |
+| Djinni and DOU | Matching title with Djinni’s inactive badge or DOU’s inactive suffix |
+| Robota.ua | The public API returns `isActive: false` with matching vacancy and company IDs |
+| Jobico | After a successful XML import, the [public get_job method](https://jobico.io/en/developers) explicitly returns `found: false` for the stored slug. Tracking parameters are dropped |
+| Web3.career, FindWeb3, Ashby, Lever and company careers | HTTP 410 on the validated original page, or a matching heading or JobPosting title with an explicit closure label and no conflicting apply action |
+
+Employer links are restricted to configured boards and sites. Missing feed entries, past dates, HTTP 404, access challenges and ambiguous pages cannot close a posting by themselves. A failed request records `UNKNOWN` and ends that provider’s batch. A failed check never changes the import result. A live listing can be checked again after 24 hours.
 
 ### Optional external clock
 

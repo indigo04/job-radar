@@ -44,9 +44,9 @@ For each requested source, the scraper checks local configuration and the backen
 
 ## How closed vacancies leave the dashboard
 
-After successful scheduled imports, JobRadar [checks original Djinni and DOU pages](scraper/README.md#original-listing-checks) for postings absent from the feed for at least six hours. Only an explicit inactive label on the matching page hides a link. Other active links keep the vacancy visible. Once the last link closes, the card disappears. No records or notification history are deleted.
+After successful scheduled imports, JobRadar [checks older postings](scraper/README.md#original-listing-checks) across all nine enabled integrations. A six-hour gap triggers verification. Djinni and DOU use inactive labels. Robota.ua supplies an activity flag. Jobico exposes a public lookup by slug. Web3 and employer pages require a confirmed closure or permanent removal. A missing search result, a date in the past or a 404 alone leaves the link visible. Other active links keep the vacancy visible. Once the last link closes, the card disappears. No records or notification history are deleted.
 
-A returning posting with the same ID becomes visible again if it still matches the profile. Returning alone creates no new alert. A new ID or a publication date advanced by at least 24 hours follows the normal freshness and matching rules. Other providers retain their previous behavior.
+A returning posting with the same ID becomes visible again if it still matches the profile. Returning alone creates no new alert. A new ID or a publication date advanced by at least 24 hours follows the normal freshness and matching rules.
 
 ## Rank vacancies
 

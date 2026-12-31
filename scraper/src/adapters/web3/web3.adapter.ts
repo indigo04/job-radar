@@ -7,7 +7,7 @@ import { ListingNormalizer, type TextListing } from '../listing.normalizer.js';
 import { parseAshby, parseLever } from './web3.parser.js';
 
 /** Fixed employer slugs keep the request origin independent of provider data. */
-const boards = {
+export const boards = {
   [JobSource.ASHBY_WEB3]: {
     employers: {
       '0x': '0x',

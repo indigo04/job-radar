@@ -1,5 +1,12 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { load } from 'cheerio';
+import { isAxiosError } from 'axios';
+import { planVisit, type Visit } from './publication-target.js';
+import {
+  inspectJobico,
+  inspectPage,
+  inspectRobota,
+  type Result,
+} from './publication-evidence.js';
 import { BackendApiClientService } from '../backend-api/backend-api-client.service.js';
 import type {
   PublicationSource,
@@ -7,34 +14,6 @@ import type {
 } from '../backend-api/publication-check.schema.js';
 import { delay } from '../common/utils/delay.js';
 import { HttpService } from '../http/http.service.js';
-
-const paths = {
-  DJINNI: /^https:\/\/djinni\.co\/jobs\/(\d+)(?:-[a-z0-9-]+)?\/$/iu,
-  DOU: /^https:\/\/jobs\.dou\.ua\/companies\/[\w-]+\/vacancies\/(\d+)\/$/iu,
-};
-
-/** Only trust a provider marker in the original title, never mentions in the description. */
-export function inspectListing(
-  source: PublicationSource,
-  title: string,
-  html: string,
-): 'CLOSED' | 'LISTED' | 'UNKNOWN' {
-  const heading = load(html)('h1').first();
-  const text = heading.text().replace(/\s+/gu, ' ').trim();
-  const expected = title.replace(/\s+/gu, ' ').trim();
-  if (text === expected) return 'LISTED';
-  if (source === 'DOU')
-    return text.replace(/\s+\(вакансія неактивна\)$/iu, '') === expected
-      ? 'CLOSED'
-      : 'UNKNOWN';
-  const badge = heading.find('.badge').text().trim();
-  if (
-    /^(?:Неактивна|Inactive)$/iu.test(badge) &&
-    text === expected + ' ' + badge
-  )
-    return 'CLOSED';
-  return 'UNKNOWN';
-}
 
 /** Bound optional traffic and isolate page failures from committed scrape results. */
 @Injectable()
@@ -46,8 +25,27 @@ export class PublicationMonitor {
       BackendApiClientService,
       'duePublications' | 'reportPublications'
     >,
-    @Inject(HttpService) private readonly http: Pick<HttpService, 'getListing'>,
+    @Inject(HttpService)
+    private readonly http: Pick<HttpService, 'getListing' | 'getJobicoListing'>,
   ) {}
+
+  /** Separate provider evidence from transient transport errors. */
+  private async inspect(
+    source: PublicationSource,
+    visit: Visit,
+    target: { title: string; externalId: string },
+  ): Promise<Result> {
+    if (visit.kind === 'jobico')
+      return inspectJobico(
+        await this.http.getJobicoListing(visit.slug),
+        visit.slug,
+        target.title,
+      );
+    const body = await this.http.getListing(visit.url);
+    if (visit.kind === 'robota')
+      return inspectRobota(body, visit.company, target.externalId);
+    return inspectPage(source, target.title, body);
+  }
 
   /** Stop this provider on the first transport error, including rate limits. */
   async review(source: PublicationSource): Promise<void> {
@@ -55,18 +53,30 @@ export class PublicationMonitor {
       const { targets } = await this.api.duePublications(source);
       const checks: PublicationReport['checks'] = [];
       for (const target of targets) {
-        if (paths[source].exec(target.url)?.[1] !== target.externalId) {
+        const visit = planVisit(source, target.externalId, target.url);
+        if (!visit) {
           checks.push({ ...target, result: 'UNKNOWN' });
           continue;
         }
         await delay(2000);
         try {
-          const html = await this.http.getListing(target.url);
+          const result = await this.inspect(source, visit, target);
           checks.push({
             ...target,
-            result: inspectListing(source, target.title, html),
+            result,
           });
-        } catch {
+        } catch (error) {
+          // Only the canonical posting itself can declare permanent removal.
+          if (
+            visit.kind === 'page' &&
+            source !== 'DOU' &&
+            source !== 'DJINNI' &&
+            isAxiosError(error) &&
+            error.response?.status === 410
+          ) {
+            checks.push({ ...target, result: 'CLOSED' });
+            continue;
+          }
           checks.push({ ...target, result: 'UNKNOWN' });
           break;
         }

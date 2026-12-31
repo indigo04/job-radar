@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { Logger } from '@nestjs/common';
 import { HttpService as AxiosService } from '@nestjs/axios';
-import { AxiosError } from 'axios';
+import axios, { AxiosError } from 'axios';
 import type { AxiosResponse } from 'axios';
 import { of, throwError } from 'rxjs';
 
@@ -39,6 +39,33 @@ describe('HttpService', () => {
       },
     );
   }
+
+  it('uses only the fixed public Jobico lookup with a bounded POST', async () => {
+    const post = vi
+      .spyOn(axios, 'post')
+      .mockResolvedValue({ data: { jsonrpc: '2.0' } });
+    expect(await service.getJobicoListing('developer')).toEqual({
+      jsonrpc: '2.0',
+    });
+    expect(post).toHaveBeenCalledExactlyOnceWith(
+      'https://jobico.io/api/mcp',
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'get_job', arguments: { slug: 'developer' } },
+      },
+      {
+        timeout: 5000,
+        maxRedirects: 0,
+        maxContentLength: 2097152,
+        headers: {
+          Accept: 'application/json, text/event-stream',
+          'User-Agent': 'JobRadar/1.0',
+        },
+      },
+    );
+  });
 
   it('uses a single bounded request for page checks and refuses redirects', async () => {
     getMock.mockReturnValueOnce(of(createResponse('<h1>Title</h1>')));

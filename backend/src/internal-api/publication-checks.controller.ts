@@ -95,6 +95,12 @@ export class PublicationChecksController {
             ...(result === 'CLOSED' ? { isActive: false } : {}),
           },
         });
+        // The conditional write and its history entry commit together, even on retries.
+        if (write.count && result === 'CLOSED') {
+          await tx.publicationEvent.create({
+            data: { jobId: snapshot.id, kind: 'CLOSED', observedAt: now },
+          });
+        }
         applied += write.count;
       }
       return { applied };

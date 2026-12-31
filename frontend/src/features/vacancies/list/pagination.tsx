@@ -15,7 +15,9 @@ export function Pagination({
   const button = iconButton + " border border-edge bg-control";
   return (
     <div className="mb-3 flex items-center justify-between">
-      <strong className="text-base font-semibold">{page.total} results</strong>
+      <strong className="text-base font-semibold">
+        {page.total} {page.total === 1 ? "result" : "results"}
+      </strong>
       <nav
         aria-label="Pages"
         className="flex items-center gap-2 font-mono text-xs text-muted"

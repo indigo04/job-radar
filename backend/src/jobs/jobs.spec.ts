@@ -7,14 +7,20 @@ import type { PrismaService } from '../prisma/prisma.service.js';
 const db = {
   $transaction: (run: (tx: unknown) => Promise<unknown>) => run(db),
   job: { findMany: vi.fn(), findFirst: vi.fn() },
+  publicationEvent: { findMany: vi.fn().mockResolvedValue([]) },
 };
 const controller = new JobsController(db as unknown as PrismaService);
-beforeEach(() => vi.resetAllMocks());
+beforeEach(() => {
+  vi.resetAllMocks();
+  db.publicationEvent.findMany.mockResolvedValue([]);
+});
 
 describe('vacancy reads', () => {
   const day = (n: number) => new Date(Date.UTC(2026, 11, n));
   const first = {
     id: 'a',
+    isActive: true,
+    statusCheckedAt: null,
     title: 'Front-end Developer',
     company: 'Orbit',
     matchScore: 70,
@@ -188,11 +194,60 @@ describe('vacancy reads', () => {
     { pageSize: '101' },
     { minScore: '101' },
     { sort: 'random' },
+    { view: 'hidden' },
     { source: ['DOU', 'DJINNI'] },
     { unexpected: 'x' },
   ])('rejects invalid query %j before any database read', async (input) => {
     await expect(controller.list(input)).rejects.toMatchObject({ status: 400 });
     expect(db.job.findMany).not.toHaveBeenCalled();
+  });
+  it('orders the archive by closure and honors source filters before grouping', async () => {
+    const closed = [first, second, separate].map((item, i) => ({
+      ...item,
+      isActive: false,
+      statusCheckedAt: day(10 - i),
+    }));
+    for (const query of [{}, { sort: 'score' }, { source: 'DJINNI' }]) {
+      db.job.findMany.mockResolvedValueOnce(closed).mockResolvedValueOnce([
+        { id: 'a', description },
+        { id: 'b', description },
+        { id: 'd', description: 'Unrelated' },
+      ]);
+      if (query.source) db.job.findMany.mockResolvedValueOnce([second]);
+      db.job.findMany.mockResolvedValueOnce(closed);
+      const page = await controller.list({ view: 'archive', ...query });
+      expect(page.items[0]).toMatchObject({
+        id: query.source ? 'b' : query.sort ? 'd' : 'a',
+        closedAt: day(query.source ? 9 : query.sort ? 8 : 10),
+      });
+      expect(page.total).toBe(query.source ? 1 : 2);
+    }
+    expect(db.job.findMany.mock.calls[0][0].where).toMatchObject({
+      isActive: false,
+      statusCheckResult: 'CLOSED',
+      matchDetails: { path: ['exclusionReason'] },
+    });
+  });
+  it('retains archived permalinks and separates live applications from historical events', async () => {
+    const closed = { ...first, isActive: false, statusCheckedAt: day(9) };
+    db.job.findFirst.mockResolvedValueOnce(closed);
+    db.job.findMany
+      .mockResolvedValueOnce([closed, second])
+      .mockResolvedValueOnce([
+        { id: 'a', description },
+        { id: 'b', description },
+      ]);
+    db.publicationEvent.findMany.mockResolvedValueOnce([
+      { jobId: 'a', observedAt: day(9), kind: 'CLOSED' },
+    ]);
+    const detail = await controller.detail('a');
+    expect(detail.closedAt).toEqual(day(9));
+    expect(detail.publications.map((p) => p.id)).toEqual(['b']);
+    expect(detail.history.map((event) => [event.name, event.kind])).toEqual([
+      ['DOU', 'CLOSED'],
+      ['DJINNI', 'FIRST_SEEN'],
+      ['DOU', 'FIRST_SEEN'],
+    ]);
   });
   it('opens an old notification by ID without replacing its description or losing later URLs', async () => {
     db.job.findFirst.mockResolvedValueOnce({ ...first, description });
@@ -206,7 +261,7 @@ describe('vacancy reads', () => {
     });
     expect(detail.publications.map((p) => p.id)).toEqual(['c', 'b', 'a']);
   });
-  it('returns full details only for an active job and reports missing jobs', async () => {
+  it('returns only active or confirmed archived details and reports missing jobs', async () => {
     const row = {
       id: 'example',
       description: 'Requirements',
@@ -224,7 +279,17 @@ describe('vacancy reads', () => {
       publications: [{ id: row.id }],
     });
     expect(db.job.findFirst.mock.calls[0][0]).toMatchObject({
-      where: { id: row.id, isActive: true },
+      where: {
+        id: row.id,
+        OR: [
+          expect.objectContaining({ isActive: true }),
+          expect.objectContaining({
+            isActive: false,
+            statusCheckResult: 'CLOSED',
+            statusCheckedAt: { not: null },
+          }),
+        ],
+      },
       select: {
         description: true,
         url: true,

@@ -18,6 +18,8 @@ export type Publication = {
 
 /** The list omits the description and full match evidence until a detail request. */
 export type JobSummary = {
+  /** The check time can be later than the actual closure. */
+  closedAt?: string | null;
   id: string;
   title: string;
   company: string;
@@ -38,7 +40,18 @@ export type JobSummary = {
   skills: { name: string }[];
 };
 
+/** Events contain observations, with provider dates only for a confirmed renewal. */
+export type PublicationEvent = {
+  jobId: string;
+  name: string;
+  kind: "FIRST_SEEN" | "CLOSED" | "REOPENED" | "REPUBLISHED";
+  observedAt: string;
+  previousPublishedAt: string | null;
+  publishedAt: string | null;
+};
+
 export type Job = JobSummary & {
+  history?: PublicationEvent[];
   description: string;
   url: string;
   employmentType: string;

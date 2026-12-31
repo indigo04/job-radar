@@ -22,12 +22,14 @@ function setup() {
     updateMany: vi.fn().mockResolvedValue({ count: 1 }),
   };
   const lock = vi.fn();
+  const create = vi.fn();
   const db = {
     job,
     $transaction: (work: (tx: unknown) => unknown) =>
-      work({ job, $queryRaw: lock }),
+      work({ job, $queryRaw: lock, publicationEvent: { create } }),
   };
   return {
+    create,
     controller: new PublicationChecksController(db as unknown as PrismaService),
     job,
     lock,
@@ -66,7 +68,7 @@ it('includes the six-hour feed and 24-hour inspection boundaries for enabled act
 it.each(['UNKNOWN', 'LISTED', 'CLOSED'] as const)(
   'locks and applies only current %s snapshots',
   async (result) => {
-    const { controller, job, lock } = setup();
+    const { controller, job, lock, create } = setup();
     const check = { ...target, result };
     job.updateMany.mockResolvedValueOnce({ count: 0 });
     expect(
@@ -76,6 +78,7 @@ it.each(['UNKNOWN', 'LISTED', 'CLOSED'] as const)(
       }),
     ).toEqual({ applied: 1 });
     expect(lock).toHaveBeenCalledBefore(job.updateMany);
+    expect(create).toHaveBeenCalledTimes(result === 'CLOSED' ? 1 : 0);
     expect(job.updateMany).toHaveBeenCalledWith({
       where: {
         ...target,

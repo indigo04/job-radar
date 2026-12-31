@@ -17,7 +17,10 @@ export default async function VacancyPage({
   const workspace = await readWorkspace<Job>("/jobs/" + id);
   if (!workspace) return <SignIn jobId={id} />;
   return (
-    <Workspace owner={workspace.owner} section="detail">
+    <Workspace
+      owner={workspace.owner}
+      section={workspace.data.closedAt ? "archiveDetail" : "detail"}
+    >
       <article
         aria-label="Vacancy details"
         className={

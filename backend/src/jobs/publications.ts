@@ -6,7 +6,18 @@ export const visible: Prisma.JobWhereInput = {
   matchDetails: { path: ['exclusionReason'], equals: Prisma.AnyNull },
 };
 
+/** Inactive records without a confirmed check, and excluded occupations, stay private. */
+export const archived: Prisma.JobWhereInput = {
+  ...visible,
+  isActive: false,
+  statusCheckResult: 'CLOSED',
+  statusCheckedAt: { not: null },
+};
+export const readable: Prisma.JobWhereInput = { OR: [visible, archived] };
+
 const index = {
+  isActive: true,
+  statusCheckedAt: true,
   id: true,
   company: true,
   title: true,
@@ -16,7 +27,7 @@ const index = {
   firstSeenAt: true,
   publishedAt: true,
 } as const;
-type Posting = Prisma.JobGetPayload<{ select: typeof index }>;
+export type Posting = Prisma.JobGetPayload<{ select: typeof index }>;
 
 /** Retain meaningful symbols in C++, C# and version numbers. */
 function words(value: string) {
@@ -93,10 +104,11 @@ function describe(members: Posting[]) {
  */
 export async function publicationGroups(
   tx: Prisma.TransactionClient,
+  scope: Prisma.JobWhereInput,
   detailId?: string,
 ) {
   const rows = await tx.job.findMany({
-    where: visible,
+    where: scope,
     select: index,
     orderBy: [
       { firstSeenAt: 'asc' },
@@ -151,8 +163,14 @@ export function ranked(
   groups: Group[],
   matches: Set<string> | undefined,
   sort: 'score' | 'newest',
+  archive: boolean,
 ) {
   const results = groups.flatMap((group) => {
+    // The newest confirmed closure represents an archived group, even after a late check.
+    if (archive)
+      group.members.sort(
+        (a, b) => Number(b.statusCheckedAt) - Number(a.statusCheckedAt),
+      );
     const row = group.members.find(
       (member) => !matches || matches.has(member.id),
     );
@@ -162,7 +180,10 @@ export function ranked(
         row,
         activityAt: group.activityAt,
         publications: group.publications,
-        date: group.activityAt ?? row.publishedAt ?? row.firstSeenAt,
+        closedAt: archive ? row.statusCheckedAt : null,
+        date: archive
+          ? row.statusCheckedAt!
+          : (group.activityAt ?? row.publishedAt ?? row.firstSeenAt),
       },
     ];
   });

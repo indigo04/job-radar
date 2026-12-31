@@ -210,3 +210,38 @@ it("loads the profile only on its route and the standalone vacancy without fetch
     api + "/jobs/" + id,
   ]);
 });
+
+it("keeps archive membership in selection, sorting, reset and old notification links", async () => {
+  const closed = { ...job, closedAt: "2026-12-27T12:30:00Z", publications: [] };
+  http
+    .mockResolvedValueOnce(json(owner))
+    .mockResolvedValueOnce(
+      json({ ...list, total: 1, hasNext: false, items: [closed] }),
+    )
+    .mockResolvedValueOnce(json(closed));
+  const view = await markup(
+    await account({ view: "archive", sort: "score", job: closed.id }),
+  );
+  expect(http.mock.calls[1][0]).toContain("view=archive&sort=score");
+  expect(view).toContain("Back to archive");
+  expect(view).toContain("1 result<");
+  expect(view).toContain("Closed · 27 Dec 2026");
+  expect(view).toContain("Djinni marked the listing as inactive.");
+  expect(view).toContain('name="view" value="archive"');
+  expect(view).not.toContain("Original listing");
+  expect(view).not.toContain("Where to apply");
+  http.mockResolvedValueOnce(json(owner)).mockResolvedValueOnce(json(closed));
+  const bookmark = await markup(await show(id));
+  expect(bookmark).toContain("Closure confirmed");
+  expect(bookmark).toContain("/account?view=archive");
+});
+
+it("keeps the archive reset link when filters find nothing", async () => {
+  http
+    .mockResolvedValueOnce(json(owner))
+    .mockResolvedValueOnce(json({ ...list, total: 0, items: [] }));
+  const view = await markup(await account({ view: "archive", q: "empty" }));
+  expect(view).toContain("No archived vacancies found");
+  expect(view).toContain("Last closed");
+  expect(view).toContain('href="/account?view=archive"');
+});

@@ -9,9 +9,11 @@ import { Wave } from "./wave";
 
 /** Prepare select labels and values on the server. Key the controls to reflect history navigation. */
 export function Toolbar({ query }: { query: URLSearchParams }) {
+  const archived = query.get("view") === "archive";
   const heading = (
     <div className="my-4 flex items-center justify-between gap-3 wide:mt-6 wide:mb-5">
-      <h1 className={title}>Vacancies</h1>
+      <h1 className={title}>{archived ? "Archive" : "Vacancies"}</h1>
+      {archived && <input type="hidden" name="view" value="archive" />}
       <Wave />
       <div className="flex min-w-0 items-center gap-2">
         <ArrowDownWideNarrow className="text-bright max-phone:hidden" />
@@ -20,10 +22,17 @@ export function Toolbar({ query }: { query: URLSearchParams }) {
           label="Sort by"
           key={query.get("sort")}
           initial={query.get("sort") ?? ""}
-          options={[
-            { value: null, label: "Best match" },
-            { value: "newest", label: "Newest first" },
-          ]}
+          options={
+            archived
+              ? [
+                  { value: null, label: "Last closed" },
+                  { value: "score", label: "Best match" },
+                ]
+              : [
+                  { value: null, label: "Best match" },
+                  { value: "newest", label: "Newest first" },
+                ]
+          }
         />
       </div>
     </div>
@@ -67,7 +76,7 @@ export function Toolbar({ query }: { query: URLSearchParams }) {
         />
       ))}
       <Link
-        href="/account"
+        href={archived ? "/account?view=archive" : "/account"}
         className="grid min-h-11 place-items-center font-semibold text-bright"
       >
         Reset

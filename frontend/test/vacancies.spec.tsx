@@ -142,3 +142,75 @@ it("keeps every named board link, including same-day reposts and a missing publi
     ),
   ).toContain("Original listing");
 });
+
+it("uses archive sort defaults and ignores unsupported views", () => {
+  expect(accountLink(listQuery({ view: "archive", sort: "newest" }))).toBe(
+    "/account?view=archive",
+  );
+  expect(
+    accountLink(listQuery({ view: "archive", sort: "score" }), { page: "2" }),
+  ).toBe("/account?view=archive&sort=score&page=2");
+  expect(accountLink(listQuery({ view: "hidden" }))).toBe("/account");
+});
+
+it("preserves active alternatives and distinguishes renewals from reopening", () => {
+  const time = "2026-12-30T15:30Z";
+  const seen = {
+    jobId: job.id,
+    name: "DOU",
+    observedAt: time,
+    previousPublishedAt: null,
+    publishedAt: null,
+  };
+  const closed = {
+    ...job,
+    source: { name: "CAREERS" },
+    closedAt: time,
+    publications: [
+      {
+        id: "available",
+        name: "DOU",
+        url: "https://example.org/available",
+        publishedAt: null,
+        firstSeenAt: time,
+      },
+    ],
+  };
+  const view = html(
+    <JobDetails
+      job={{
+        ...closed,
+        history: [
+          { ...seen, kind: "CLOSED" },
+          {
+            ...seen,
+            kind: "REPUBLISHED",
+            previousPublishedAt: "2026-12-03T00:00Z",
+            publishedAt: "2026-12-29T00:00Z",
+          },
+          { ...seen, kind: "REOPENED" },
+          { ...seen, kind: "FIRST_SEEN", jobId: "related" },
+        ],
+      }}
+    />,
+  );
+  for (const label of [
+    "permanently removed",
+    "Publication history",
+    "Closure confirmed",
+    "Listed again",
+    "3 Dec 2026 → 29 Dec 2026",
+    "Where to apply",
+    "https://example.org/available",
+    "/jobs/related",
+  ])
+    expect(view).toContain(label);
+  expect(view).not.toContain(job.url);
+  expect(
+    html(
+      <JobDetails
+        job={{ ...job, history: [{ ...seen, kind: "FIRST_SEEN" }] }}
+      />,
+    ),
+  ).not.toContain("Publication history");
+});

@@ -20,7 +20,10 @@ export default async function Account({
   const params = await searchParams;
   const query = listQuery(params);
   return (
-    <Workspace owner={owner} section="vacancies">
+    <Workspace
+      owner={owner}
+      section={query.has("view") ? "archive" : "vacancies"}
+    >
       <Suspense key={query.toString()} fallback={<ResultsSkeleton />}>
         <Results query={query} selected={params.job} />
       </Suspense>

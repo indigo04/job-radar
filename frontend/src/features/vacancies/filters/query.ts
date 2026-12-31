@@ -49,7 +49,10 @@ export function listQuery(params: SearchParams) {
     if (typeof value === "string" && options.some((option) => option === value))
       query.set(key, value);
   }
-  if (params.sort === "newest") query.set("sort", "newest");
+  if (params.view === "archive") {
+    query.set("view", "archive");
+    if (params.sort === "score") query.set("sort", "score");
+  } else if (params.sort === "newest") query.set("sort", "newest");
   if (
     typeof params.page === "string" &&
     /^[1-9]\d*$/.test(params.page) &&

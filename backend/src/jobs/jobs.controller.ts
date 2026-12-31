@@ -1,4 +1,11 @@
-import { publicationGroups, ranked, visible } from './publications.js';
+import { publicationHistory } from './publication-history.js';
+import {
+  publicationGroups,
+  ranked,
+  visible,
+  archived,
+  readable,
+} from './publications.js';
 import { vacancies, listVacancies, vacancy } from '../openapi/jobs.js';
 import {
   type ExecutionContext,
@@ -67,7 +74,8 @@ const querySchema = z.strictObject({
   source: z.enum(JobSource).optional(),
   workFormat: z.enum(WorkFormat).optional(),
   minScore: integer(0, 100).optional(),
-  sort: z.enum(['score', 'newest']).default('score'),
+  view: z.enum(['active', 'archive']).default('active'),
+  sort: z.enum(['score', 'newest']).optional(),
   page: integer(1, 100000).default(1),
   pageSize: integer(1, 100).default(25),
 });
@@ -92,7 +100,7 @@ const summary = {
   skills: { select: { name: true }, orderBy: { name: 'asc' } },
 } as const;
 
-/** Serve the owner's active vacancies and their stored assessments. */
+/** Serve the owner's active and archived vacancies and their stored assessments. */
 @vacancies
 @Controller('jobs')
 @UseGuards(JobsReadGuard)
@@ -116,8 +124,11 @@ export class JobsController {
       minScore,
       page,
       pageSize,
-      sort,
+      view,
+      sort = view === 'archive' ? 'newest' : 'score',
     } = parsed.data;
+    const archive = view === 'archive';
+    const scope = archive ? archived : visible;
     const where: Prisma.JobWhereInput = {
       category,
       seniority,
@@ -140,20 +151,20 @@ export class JobsController {
     // Apply filters to individual postings, then count and page whole vacancies.
     return this.db.$transaction(
       async (tx) => {
-        const groups = await publicationGroups(tx);
+        const groups = await publicationGroups(tx, scope);
         const matches = Object.values(where).some(
           (value) => value !== undefined,
         )
           ? new Set(
               (
                 await tx.job.findMany({
-                  where: { ...visible, ...where },
+                  where: { ...scope, ...where },
                   select: { id: true },
                 })
               ).map((row) => row.id),
             )
           : undefined;
-        const sorted = ranked(groups, matches, sort);
+        const sorted = ranked(groups, matches, sort, archive);
         const offset = (page - 1) * pageSize;
         const selected = sorted.slice(offset, offset + pageSize);
         const rows = await tx.job.findMany({
@@ -163,11 +174,14 @@ export class JobsController {
         const details = new Map(rows.map((row) => [row.id, row]));
         return {
           total: sorted.length,
-          items: selected.map(({ row, activityAt, publications }) => ({
-            ...details.get(row.id)!,
-            activityAt,
-            publications,
-          })),
+          items: selected.map(
+            ({ row, activityAt, publications, closedAt }) => ({
+              closedAt,
+              ...details.get(row.id)!,
+              activityAt,
+              publications,
+            }),
+          ),
           page,
           pageSize,
           hasNext: offset + pageSize < sorted.length,
@@ -185,9 +199,11 @@ export class JobsController {
     return this.db.$transaction(
       async (tx) => {
         const row = await tx.job.findFirst({
-          where: { ...visible, id },
+          where: { ...readable, id },
           select: {
             ...summary,
+            isActive: true,
+            statusCheckedAt: true,
             description: true,
             url: true,
             externalId: true,
@@ -199,11 +215,23 @@ export class JobsController {
           },
         });
         if (!row) throw new NotFoundException('Vacancy not found');
-        const groups = await publicationGroups(tx, id);
-        const { activityAt, publications } = groups.find((group) =>
+        const groups = await publicationGroups(tx, readable, id);
+        const { activityAt, publications, members } = groups.find((group) =>
           group.members.some((member) => member.id === id),
         )!;
-        return { ...row, activityAt, publications };
+        const { isActive, statusCheckedAt, ...data } = row;
+        const open = new Set(
+          members
+            .filter((member) => member.isActive)
+            .map((member) => member.id),
+        );
+        return {
+          ...data,
+          activityAt,
+          closedAt: isActive ? null : statusCheckedAt,
+          publications: publications.filter((posting) => open.has(posting.id)),
+          history: await publicationHistory(tx, members),
+        };
       },
       { isolationLevel: 'RepeatableRead' },
     );

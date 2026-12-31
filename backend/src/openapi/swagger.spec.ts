@@ -62,11 +62,18 @@ describe('OpenAPI delivery', () => {
           schema: { type: 'integer', minimum: 1, maximum: 100, default: 25 },
         }),
         expect.objectContaining({
+          name: 'view',
+          schema: {
+            type: 'string',
+            enum: ['active', 'archive'],
+            default: 'active',
+          },
+        }),
+        expect.objectContaining({
           name: 'sort',
           schema: {
             type: 'string',
             enum: ['score', 'newest'],
-            default: 'score',
           },
         }),
       ]),
@@ -84,6 +91,9 @@ describe('OpenAPI delivery', () => {
     expect(components.securitySchemes.SecureOwnerSession.name).toBe(
       '__Host-jr_session',
     );
+    expect(
+      components.schemas.Vacancy.properties.history.items.properties.kind.enum,
+    ).toEqual(['FIRST_SEEN', 'CLOSED', 'REOPENED', 'REPUBLISHED']);
     expect(components.schemas.Vacancy.properties.currency.enum).toContain(null);
     expect(
       components.schemas.ProfileSnapshot.properties.version.minLength,

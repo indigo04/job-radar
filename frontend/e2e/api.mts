@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 // Node 26 runs this test server directly, without a TypeScript bundler.
-import { jobs } from "./fixtures.mts";
+import { archivedJob, jobs } from "./fixtures.mts";
 
 const attempts = new Set<string>();
 
@@ -51,9 +51,14 @@ createServer(async (req, res) => {
       return send(503, { message: "internal detail" });
     }
     if (q === "slow") await new Promise((resolve) => setTimeout(resolve, 1000));
-    const items = q === "empty" ? [] : jobs;
+    const items =
+      q === "empty"
+        ? []
+        : url.searchParams.get("view") === "archive"
+          ? [archivedJob]
+          : jobs;
     return send(200, { items, total: items.length, page: 1, hasNext: false });
   }
-  const job = jobs.find(({ id }) => path === "/jobs/" + id);
+  const job = [archivedJob, ...jobs].find(({ id }) => path === "/jobs/" + id);
   return job ? send(200, job) : send(404, {});
 }).listen(3188, "127.0.0.1");

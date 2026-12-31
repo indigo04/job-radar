@@ -26,6 +26,7 @@ interface ChangedJob {
   readonly externalId: string;
   readonly snapshot: JobSnapshot;
   readonly reopen: boolean;
+  readonly events: Prisma.PublicationEventCreateWithoutJobInput[];
 }
 
 /**
@@ -121,6 +122,8 @@ export class JobPersistenceService {
       // A feed observation supersedes a previous closure, even for unchanged text.
       const reopen = existing.statusCheckResult === 'CLOSED';
       if (hasJobSnapshotChanged(existing, snapshot) || reopen) {
+        const events: Prisma.PublicationEventCreateWithoutJobInput[] = [];
+        if (reopen) events.push({ kind: 'REOPENED', observedAt });
         // Compare the provider's dates, never the time elapsed since our last scrape.
         // Filling in a missing date or correcting a typo is not a new publication.
         if (
@@ -128,11 +131,19 @@ export class JobPersistenceService {
           snapshot.publishedAt &&
           snapshot.publishedAt.getTime() - existing.publishedAt.getTime() >=
             86_400_000
-        )
+        ) {
           republishedExternalIds.push(incoming.externalId);
+          events.push({
+            kind: 'REPUBLISHED',
+            observedAt,
+            previousPublishedAt: existing.publishedAt,
+            publishedAt: snapshot.publishedAt,
+          });
+        }
         toUpdate.push({
           id: existing.id,
           reopen,
+          events,
           externalId: existing.externalId,
           snapshot,
         });
@@ -163,6 +174,9 @@ export class JobPersistenceService {
 
         data: {
           ...changed.snapshot,
+          ...(changed.events.length
+            ? { events: { create: changed.events } }
+            : {}),
           ...(changed.reopen
             ? { isActive: true, statusCheckedAt: null, statusCheckResult: null }
             : {}),

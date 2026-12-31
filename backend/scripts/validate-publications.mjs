@@ -137,6 +137,19 @@ await withIngestionFixture(
         ids.slice(1),
       );
       assert.equal((await read('')).total, 1);
+      // A permalink remains readable after closure, with only live alternatives.
+      const partial = await read('/' + ids[0]);
+      assert.ok(partial.closedAt);
+      assert.deepEqual(
+        partial.publications.map((p) => p.id),
+        ids.slice(1),
+      );
+      assert.equal(
+        partial.history.filter((e) => e.kind === 'CLOSED').length,
+        1,
+      );
+      assert.equal((await read('?view=archive&source=DJINNI')).total, 0);
+      assert.equal((await read('?view=archive&q=Orbit')).items[0].id, ids[0]);
       // Advance a day for the inconclusive visit and confirm the last two closures.
       const yesterday = new Date(Date.now() - 86_400_000);
       await prisma.job.update({
@@ -156,6 +169,10 @@ await withIngestionFixture(
         );
         assert.equal((await read('')).total, source === 'DOU' ? 1 : 0);
       }
+      const archive = await read('?view=archive&pageSize=1');
+      assert.equal(archive.total, 1);
+      assert.equal(archive.items[0].publications.length, 3);
+      assert.deepEqual((await read('/' + ids[1])).publications, []);
       // Simulate a feed return that has already aged past the six-hour threshold.
       const observed = new Date(Date.now() - 7 * 3_600_000);
       const result = await prisma.$transaction((tx) =>
@@ -177,6 +194,32 @@ await withIngestionFixture(
       );
       assert.deepEqual(await due(), { targets: [] });
       assert.equal((await read('')).total, 1);
+      const reopened = await read('/' + ids[0]);
+      assert.equal(reopened.closedAt, null);
+      assert.equal(
+        reopened.history.filter((e) => e.kind === 'REOPENED').length,
+        1,
+      );
+      assert.equal(
+        (await read('?view=archive')).items[0].publications.length,
+        2,
+      );
+      // A date advance of one day on the same provider ID records one renewal.
+      const renewed = {
+        ...rows[2],
+        publishedAt: new Date(
+          Date.parse(rows[2].publishedAt) + 86_400_000,
+        ).toISOString(),
+      };
+      for (let i = 0; i < 2; i++)
+        await prisma.$transaction((tx) =>
+          persistence.persist(tx, dou, [renewed], new Date()),
+        );
+      const history = (await read('/' + ids[0])).history;
+      const renewals = history.filter((event) => event.kind === 'REPUBLISHED');
+      assert.equal(renewals.length, 1);
+      assert.equal(renewals[0].previousPublishedAt, rows[2].publishedAt);
+      assert.equal(renewals[0].publishedAt, renewed.publishedAt);
       await notifications.poll();
       assert.equal(messages.length, 6);
       console.log(

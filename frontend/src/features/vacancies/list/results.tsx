@@ -20,6 +20,7 @@ export async function Results({
   query: URLSearchParams;
   selected?: string | string[];
 }) {
+  const archived = query.get("view") === "archive";
   const params = new URLSearchParams([["pageSize", "12"], ...query]);
   const page = await readPrivate<JobPage>("/jobs?" + params);
   if (!page) redirect("/");
@@ -38,8 +39,13 @@ export async function Results({
       {!active ? (
         <section className={panel + " grid justify-items-center gap-4 p-12"}>
           <Search className="size-8 text-bright" />
-          <h2>No vacancies found</h2>
-          <Link className="text-bright" href="/account">
+          <h2>
+            {archived ? "No archived vacancies found" : "No vacancies found"}
+          </h2>
+          <Link
+            className="text-bright"
+            href={archived ? "/account?view=archive" : "/account"}
+          >
             Clear filters
           </Link>
         </section>
@@ -78,7 +84,7 @@ export async function Results({
               className="mb-3 flex min-h-11 items-center gap-1 font-semibold text-bright split:hidden"
             >
               <ChevronLeft />
-              All vacancies
+              {archived ? "Back to archive" : "All vacancies"}
             </Link>
             <Suspense fallback={<DetailSkeleton />}>
               <Preview id={active.id} />

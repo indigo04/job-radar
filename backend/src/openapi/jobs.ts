@@ -81,6 +81,11 @@ const summary = z.strictObject({
   salaryMax: amount,
   currency: z.enum(Currency).nullable(),
   source: z.strictObject({ name: z.enum(JobSource) }),
+  closedAt: time
+    .nullable()
+    .describe(
+      'When JobRadar confirmed closure of this posting. Null while active.',
+    ),
   activityAt: time
     .nullable()
     .describe(
@@ -96,9 +101,8 @@ const summary = z.strictObject({
         firstSeenAt: time,
       }),
     )
-    .min(1)
     .describe(
-      'All active matching listings, newest discovery first. A source may appear more than once.',
+      'List items include matching postings in the requested view. Detail includes only active application links and can be empty.',
     ),
   publishedAt: time.nullable(),
   firstSeenAt: time,
@@ -118,6 +122,20 @@ export const jobSchemas = {
   ),
   Vacancy: schema(
     summary.extend({
+      history: z
+        .array(
+          z.strictObject({
+            jobId: z.uuid(),
+            name: z.enum(JobSource),
+            kind: z.enum(['FIRST_SEEN', 'CLOSED', 'REOPENED', 'REPUBLISHED']),
+            observedAt: time,
+            previousPublishedAt: time.nullable(),
+            publishedAt: time.nullable(),
+          }),
+        )
+        .describe(
+          'Observed transitions for related postings, most recent first. Published dates are recorded for renewals.',
+        ),
       description: text,
       url: z.url(),
       externalId: text,
@@ -147,9 +165,9 @@ export function listVacancies(query: z.ZodObject) {
   const fields = schema(query, 'output').properties!;
   return applyDecorators(
     ApiOperation({
-      summary: 'Search active vacancies',
+      summary: 'Search active or archived vacancies',
       description:
-        'Excludes explicit occupation, primary stack and experience mismatches before pagination. Case-insensitive literal search over title, company, description and skills. Filters combine with AND. One publication must satisfy all filters. Related publications share one item before pagination, with the newest matching posting as representative. Score ties use latest activity, first observation and ID. Unscored jobs are included unless minScore is supplied.',
+        'Defaults to active listings by score. Use view=archive for confirmed closures, newest closure first by default. Excludes explicit occupation, primary stack and experience mismatches before pagination. Case-insensitive literal search over title, company, description and skills. Filters combine with AND. One publication must satisfy all filters. Related publications share one item before pagination, with the newest matching posting as representative. Score ties use latest activity, first observation and ID. Unscored jobs are included unless minScore is supplied.',
     }),
     ...Object.entries(fields).map(([name, field]) =>
       ApiQuery({ name, required: false, schema: field }),
@@ -163,12 +181,17 @@ export function listVacancies(query: z.ZodObject) {
 }
 
 export const vacancy = applyDecorators(
-  ApiOperation({ summary: 'Get one active vacancy and its matching evidence' }),
+  ApiOperation({
+    summary: 'Get an active or archived posting and its publication history',
+  }),
   identifier('Vacancy'),
   ok(
     'Vacancy',
     'Requested posting, related application links and optional assessment.',
   ),
   failure(400, 'Invalid vacancy UUID.'),
-  failure(404, 'Vacancy is missing, inactive or outside the development feed.'),
+  failure(
+    404,
+    'Vacancy is missing, hidden without a confirmed closure or outside the development feed.',
+  ),
 );

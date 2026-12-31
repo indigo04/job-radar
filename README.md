@@ -48,6 +48,12 @@ After successful scheduled imports, JobRadar [checks older postings](scraper/REA
 
 A returning posting with the same ID becomes visible again if it still matches the profile. Returning alone creates no new alert. A new ID or a publication date advanced by at least 24 hours follows the normal freshness and matching rules.
 
+### Browse closed postings
+
+Open **Archive** at [the local account page](http://localhost:3000/account?view=archive) to search confirmed closures. The default order is **Last closed**. Choose **Best match** for score order. The date records when JobRadar confirmed the closure. Matching exclusions still apply. A posting can appear in Archive while another board still accepts applications for the same vacancy.
+
+Open a card or an old Telegram or email link to read the stored description, the source’s closure reason and **Publication history**. Only live alternatives appear under **Where to apply**. A returning posting leaves the archive and keeps its earlier history. The timeline includes first observations, confirmed closures, returns and publication dates advanced by at least 24 hours. Earlier renewals without recorded events cannot be reconstructed.
+
 ## Rank vacancies
 
 Copy the [example profile](backend/matching-profile.example.json) to `backend/matching-profile.local.json`, enter your skills by career track, and set `MATCHING_PROFILE_PATH=matching-profile.local.json` in `backend/.env`. The local profile is ignored by Git. Add or remove skills in a track or in the shared list. Use one profile-wide `"skillLevels": {"React":"advanced"}` map for proficiency. For a Ukraine-based search, `REMOTE_OR_RELOCATION` hides explicit geographic conflicts and office-only or hybrid jobs without a relocation option. A missing library such as Pixi.js can lower a score without hiding the vacancy. A choice of frontend frameworks counts once. Restart the backend after editing the file manually. The dashboard updates skills and scores directly. New observations are scored automatically. To apply the current profile to previously stored vacancies, run the following from the repository root with PostgreSQL running.
@@ -96,7 +102,7 @@ Start the backend as described below. Set `JOBS_READ_API_KEY` in `backend/.env` 
 ')
 ```
 
-Use an item's `id` at `GET /api/v1/jobs/:id` for its original listing, description, skills and matching explanation. The read key belongs on the server. [Vacancy API reference](backend/README.md#vacancy-read-api)
+Add `view=archive` to the list query for confirmed closures. Use an item's `id` at `GET /api/v1/jobs/:id` for its original listing, description, skills and matching explanation. The read key belongs on the server. [Vacancy API reference](backend/README.md#vacancy-read-api)
 
 ## Explore the API
 

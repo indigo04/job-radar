@@ -44,11 +44,16 @@ export function salary(job: JobSummary) {
 
 /** Use a stable server time zone when rendering published and first-seen dates. */
 export function date(job: JobSummary | Publication) {
-  return new Date(
+  return calendarDate(
     ("activityAt" in job && job.activityAt) ||
       job.publishedAt ||
       job.firstSeenAt,
-  ).toLocaleDateString("en-GB", {
+  );
+}
+
+/** Use the same calendar for provider dates and archived observations. */
+export function calendarDate(value: string) {
+  return new Date(value).toLocaleDateString("en-GB", {
     timeZone: "Europe/Kyiv",
     day: "numeric",
     month: "short",

@@ -8,6 +8,7 @@ On the dashboard, **Jobico**, **Company careers**, **Web3.career**, **FindWeb3**
 | --- | --- |
 | `/` | Static Google sign-in entry. |
 | `/account` | Server-rendered identity, filters, cards and pagination. The preview streams independently. A small client form handles the mobile tray, selects and search clearing. |
+| `/account?view=archive` | Confirmed closures with the same filters, pagination and private preview. |
 | `/account/profile` | The server reads the saved profile. The separate editor chunk handles draft skills, proficiency changes and a version-checked save. |
 | `/jobs/[id]` | The server validates the ID and renders the private vacancy directly, without a list request. |
 
@@ -32,7 +33,7 @@ The [local stack](../README.md#run-in-docker) sets `JOBRADAR_STANDALONE=true` du
 - [Routes](src/app/) compose server views. [Private API reads](src/lib/private-api.ts) verify the owner, forward only the session cookie and use uncached requests. The static build contains no owner data.
 - [Vacancy components](src/features/vacancies/) split filtering, list navigation and detail rendering. The server prepares the option labels and initial values. Each [filter](src/features/vacancies/filters/filter-select.tsx) submits its choice through the same GET form as the search field. Next.js loads the [editor](src/features/profile/editor.tsx) on its own route. Its navigation link disables prefetching.
 - [Shared layout and feedback](src/components/) provide the workspace shell and loading primitives. Tailwind utilities live with the components. [Global CSS](src/app/globals.css) contains the Tailwind entry, tokens and document defaults.
-- Route skeletons reserve space during loading. Suspense boundaries separate a new result set from its preview. Errors show **Try again** without backend details. Missing pages, inactive vacancies and an absent profile have recovery links. A signed-out visitor gets the sign-in screen.
+- Route skeletons reserve space during loading. Suspense boundaries separate a new result set from its preview. Errors show **Try again** without backend details. Missing pages, excluded vacancies and an absent profile have recovery links. A signed-out visitor gets the sign-in screen.
 
 ## Review vacancies
 
@@ -40,7 +41,9 @@ The [local stack](../README.md#run-in-docker) sets `JOBRADAR_STANDALONE=true` du
 
 Open a filter, sort menu or proficiency field with a click, tap or Enter. The check mark identifies the current selection. Navigate with the arrow keys and confirm with Enter. Escape or clicking outside dismisses the menu without changing the selection. Choose the first item to restore the default. Dashboard selections apply immediately. Profile changes stay in the draft until you save.
 
-Choose a card to read its details. The expand icon **Open vacancy page** opens `/jobs/<uuid>` in the same tab. Use the browser’s Back button to restore the search and selection. Bookmark this address or open it from a new email or Telegram alert. After Google sign-in, the backend redirects to the requested vacancy. An invalid link or a vacancy that is inactive or outside the current selection criteria offers a route back to the dashboard. **All vacancies** in the compact preview restores the current list. Dates use Kyiv time and fall back to the first observation when publication time is unknown. Salary bounds retain the source currency. **Original listing** opens a single posting in a new tab. A grouped card displays the source names and a count for repeated sites. **Updated** marks the newest publication or discovery. Open **Where to apply** in the preview or full view to choose a separate dated link for each posting. Selecting a source keeps links to the other boards available.
+**Archive** shows the most recently confirmed closures first. Choose **Best match** to sort by score. Search, pagination, preview navigation and **Reset** keep the archive selected. An archived posting shows its reason and check date. **Publication history** lists related IDs, observed closures, reopenings and renewed publication dates. Follow a related listing to see its stored details. A posting that returns to its feed leaves Archive. Its history stays available.
+
+Choose a card to read its details. The expand icon **Open vacancy page** opens `/jobs/<uuid>` in the same tab. Use the browser’s Back button to restore the search and selection. Bookmark this address or open it from a new email or Telegram alert. After Google sign-in, the backend redirects to the requested vacancy. An invalid link or a vacancy outside the current selection criteria offers a route back to the dashboard. **All vacancies** in the compact preview restores the current list. Dates use Kyiv time and fall back to the first observation when publication time is unknown. Salary bounds retain the source currency. **Original listing** opens a single active posting in a new tab. A grouped card displays the source names and a count for repeated sites. **Updated** marks the newest publication or discovery. Open **Where to apply** in the preview or full view to choose a separate dated link for each posting. Selecting a source keeps links to the other boards available.
 
 **Match breakdown** shows the best matching track and points for each criterion. An asterisk marks insufficient evidence and half credit. Skill tags distinguish missing skills, insufficient proficiency and unknown levels. With no assessment, the detail view shows the vacancy’s skill tags. A score filter hides unscored jobs and leaves notification delivery unchanged.
 

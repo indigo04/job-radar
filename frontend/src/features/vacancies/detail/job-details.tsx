@@ -6,6 +6,7 @@ import { SkillTags } from "../skill-tags";
 import { date, display } from "../format";
 import type { Job } from "../types";
 import { ApplicationLinks } from "./application-links";
+import { ClosureNotice, PublicationHistory } from "./publication-history";
 import { Facts } from "./facts";
 import { Breakdown } from "./breakdown";
 
@@ -20,7 +21,7 @@ export function JobDetails({
   const Title = standalone ? "h1" : "h2";
   const { matchDetails, matchScore } = job;
   const { publications } = job;
-  const multiple = publications && publications.length > 1;
+  const multiple = publications && publications.length > (job.closedAt ? 0 : 1);
   const scored = matchDetails?.criteria && matchScore !== null;
   return (
     <>
@@ -58,7 +59,7 @@ export function JobDetails({
               <Maximize2 />
             </Link>
           )}
-          {!multiple && (
+          {!job.closedAt && !multiple && (
             <a
               className={primary + " grow"}
               href={job.url}
@@ -73,7 +74,13 @@ export function JobDetails({
       <Title className="mt-6 mb-4 text-[clamp(1.55rem,4.3cqw,2.2rem)] tracking-[-.04em]">
         {job.title}
       </Title>
+      {job.closedAt && (
+        <ClosureNotice source={job.source.name} at={job.closedAt} />
+      )}
       {multiple && <ApplicationLinks publications={publications} />}
+      {job.history && job.history.length > 1 && (
+        <PublicationHistory events={job.history} current={job.id} />
+      )}
       <Facts job={job} />
       {scored && <Breakdown match={matchDetails} score={matchScore} />}
       {(!scored || standalone) && job.skills.length > 0 && (

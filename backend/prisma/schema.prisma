@@ -214,6 +214,7 @@ model Job {
   updatedAt   DateTime  @updatedAt
 
   notifications Notification[]
+  events PublicationEvent[]
 
   @@unique([sourceId, externalId])
   @@index([category])
@@ -224,6 +225,27 @@ model Job {
   @@index([sourceId, isActive, statusCheckedAt, lastSeenAt])
   @@index([firstSeenAt])
   @@map("jobs")
+}
+
+/// Only confirmed transitions are persisted. First discovery lives on Job.
+enum PublicationEventKind {
+  CLOSED
+  REOPENED
+  REPUBLISHED
+}
+
+/// Append-only evidence tied to one provider ID, including renewals of that ID.
+model PublicationEvent {
+  id Int @id @default(autoincrement())
+  jobId String
+  job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  kind PublicationEventKind
+  observedAt DateTime
+  previousPublishedAt DateTime?
+  publishedAt DateTime?
+
+  @@index([jobId, observedAt])
+  @@map("publication_events")
 }
 
 /// Shared skill dictionary. Removing a job relation preserves the dictionary entry.

@@ -91,6 +91,18 @@ node --env-file=.env.production dist/main.js once DJINNI DOU
 5. Configure [Resend and/or Telegram](../backend/README.md#owner-notifications) in Railway, then set `NOTIFICATIONS_ENABLED=true` in the service variables and deploy. Check provider requirements before opting in. Vacancy alerts apply to new eligible jobs at **50 or above**. The existing private Telegram chat also receives [source alerts](../backend/README.md#source-alerts) after three consecutive failed or partial runs and on recovery. Migration `20270101121000_source_alerts` starts counters at zero. No historical messages or new credentials are required. Verify delivery on the next qualifying vacancy. Optional [Observe](../README.md#optional-telemetry) credentials belong only on the backend.
 6. Enable the two independent schedules below. Avoid running the standalone timer alongside them.
 
+### Verify automatic scraper monitoring
+
+Deploy the API with migration `20270101123000_scraper_monitor` and the existing private Telegram settings. The [watchdog](../backend/README.md#automatic-scraper-monitoring) uses a 60-minute threshold across Mac and GitHub Actions. A sleeping API checks when it restarts. Check the clock and latest event without reading chat IDs or message bodies.
+
+```sql
+SELECT m."lastResultAt", m.offline, n.status, n."sentAt"
+FROM scraper_monitor AS m
+LEFT JOIN notifications AS n ON n.id = m."eventId";
+```
+
+Use the local `validate:source-alerts` simulation to verify delivery. Leave production runners and timestamps unchanged.
+
 ### Verify alerts and telemetry
 
 Apply `20261230094500_profile_and_delivery_history` with the API release before using the new profile panels. Existing snapshots and delivery statuses remain intact. Verify that anonymous requests to both new routes return 401. Check the delivery list against the owner's chat before requesting any resend.
@@ -206,6 +218,17 @@ GitHub can delay scheduled events for hours. A [Neon Function Trigger](https://n
 2. Use a dedicated, expiring [fine-grained token](https://github.com/settings/personal-access-tokens/new) for the single repository with **Actions → Read and write**. Store it as the function's write-only secret `JOBRADAR_DISPATCH_TOKEN`. This permission allows other Actions operations in that repository. Never use a general Git login or the scraper key. Rotate the secret before expiry. The bundled handler fixes the target to `indigo04/job-radar`, `scraper-fallback.yml` and `main`. Forks must change the target and tests before deploying.
 3. Create a Neon schedule trigger named `jobradar-backup` on that function, path `/refresh`, UTC cron `6,26,46 * * * *`. A plain HTTP POST must return 403. The handler uses the Neon SDK to verify the delivery, ignores caller-supplied dispatch parameters and makes one bounded request to GitHub. It never queries Postgres. Keep inherited triggers disabled on test branches.
 4. Confirm a **workflow_dispatch** event in [Actions](https://github.com/indigo04/job-radar/actions/workflows/scraper-fallback.yml). GitHub accepting a dispatch only confirms queueing. Check the resulting job and source timestamps separately. The workflow serializes overlapping triggers and skips fresh sources. To pause the external clock, disable the Neon trigger. The native GitHub schedule and Mac agent continue independently.
+
+### Watchdog wake timer
+
+This schedule runs independently of `jobradar-backup`. It checks the public API even when neither scraper runs. A cold HTTP startup checks the durable deadline. An already running API uses its own timer. Neither the GET request nor a GitHub dispatch counts as a scraper result.
+
+1. Run `npm --prefix scraper run build:watchdog` after installing the scraper dependencies. Zip only `scraper/dist/watchdog/index.mjs` as `index.mjs` at the archive root.
+2. Deploy a separate Node.js 24 Neon Function named `jobradarwatchdog` on the production branch. Set its public configuration `JOBRADAR_PUBLIC_API_URL` to the Railway root, for example `https://my-api.up.railway.app/api/v1`. The handler requires HTTPS and rejects redirects, credentials and query parameters. It needs no application secrets.
+3. Create the schedule `jobradar-watchdog` targeting `/wake` on that function every 20 minutes. Use three equally spaced UTC minutes, for example `17,37,57 * * * *`. Leave the GitHub schedule and function unchanged. Keep inherited triggers disabled on test branches.
+4. Verify a plain POST returns 403. Check the scheduled function logs for `JobRadar watchdog API HTTP 200` and verify the [monitor clock](#verify-automatic-scraper-monitoring) separately. A 200 confirms API reachability only. Disable this trigger to pause wake requests.
+
+Sleep can add up to one normal 20-minute interval to the 60-minute threshold, plus scheduler and startup delays. Telegram delivery still depends on the API, PostgreSQL and Telegram being reachable. Check free-tier usage after enabling scheduled wake-ups.
 
 ## Updates and recovery
 

@@ -25,6 +25,7 @@
     "validate:pipeline": "node scripts/validate-scraper-pipeline.mjs",
     "validate:backend-api-contract": "node scripts/validate-backend-api-contract.mjs",
     "validate:backend-api-integration": "node --env-file=../backend/.env scripts/validate-backend-api-integration.mjs",
+    "build:watchdog": "esbuild src/timer/watchdog.ts --bundle --platform=node --target=node24 --format=esm --outfile=dist/watchdog/index.mjs",
     "build:timer": "esbuild src/timer/index.ts --bundle --platform=node --target=node24 --format=esm --outfile=dist/timer/index.mjs"
   },
   "dependencies": {

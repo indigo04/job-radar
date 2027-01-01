@@ -526,6 +526,35 @@ it('never replays ambiguous disconnects or request timeouts', async () => {
 });
 
 describe('source alert delivery', () => {
+  it.each([
+    [telegram, { id: 1 }, true],
+    [telegram, null, false],
+    [mail, { id: 1 }, false],
+  ] as const)(
+    'sends only the current watchdog event to Telegram %#',
+    async (settings, currentMonitor, sent) => {
+      const { service, findFirst, row, updateMany } = worker(settings);
+      findFirst.mockResolvedValue({
+        ...row,
+        job: null,
+        isMonitor: true,
+        currentMonitor,
+      });
+      http.mockResolvedValue(
+        Response.json({ ok: true, result: { message_id: 1 } }),
+      );
+      await service.poll();
+      expect(http).toHaveBeenCalledTimes(Number(sent));
+      expect(updateMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            status: sent ? 'SENT' : 'FAILED',
+            errorMessage: sent ? null : 'Scraper status changed',
+          }),
+        }),
+      );
+    },
+  );
   const now = new Date();
   const future = new Date(+now + 1000);
   it.each([

@@ -105,6 +105,7 @@ export class NotificationWorker implements OnModuleDestroy {
       },
       orderBy: [{ availableAt: 'asc' }, { id: 'asc' }],
       include: {
+        currentMonitor: { select: { id: true } },
         sourceRun: {
           select: {
             status: true,
@@ -139,19 +140,21 @@ export class NotificationWorker implements OnModuleDestroy {
       target.channel === 'TELEGRAM' && row.status === 'PROCESSING';
     // A delayed retry must not announce a resolved outage or a superseded recovery.
     const run = row.sourceRun;
-    const eligible = run
-      ? target.channel === 'TELEGRAM' &&
-        run.source.isEnabled &&
-        (run.status === 'SUCCESS'
-          ? run.source.failureSince === null
-          : run.source.failureSince !== null &&
-            Number(run.finishedAt) >= Number(run.source.failureSince))
-      : row.job !== null &&
-        row.job.isActive &&
-        row.job.matchScore !== null &&
-        row.job.matchScore >= this.queue.minimum &&
-        allowsDevelopmentRole(row.job.title) &&
-        hasMatchEvidence(row.job.matchDetails);
+    const eligible = row.isMonitor
+      ? target.channel === 'TELEGRAM' && row.currentMonitor !== null
+      : run
+        ? target.channel === 'TELEGRAM' &&
+          run.source.isEnabled &&
+          (run.status === 'SUCCESS'
+            ? run.source.failureSince === null
+            : run.source.failureSince !== null &&
+              Number(run.finishedAt) >= Number(run.source.failureSince))
+        : row.job !== null &&
+          row.job.isActive &&
+          row.job.matchScore !== null &&
+          row.job.matchScore >= this.queue.minimum &&
+          allowsDevelopmentRole(row.job.title) &&
+          hasMatchEvidence(row.job.matchDetails);
     if (
       !eligible ||
       expiredEmail ||
@@ -164,9 +167,11 @@ export class NotificationWorker implements OnModuleDestroy {
           status: 'FAILED',
           errorMessage: eligible
             ? 'Delivery unconfirmed; review required'
-            : run
-              ? 'Source status changed'
-              : 'Vacancy no longer eligible',
+            : row.isMonitor
+              ? 'Scraper status changed'
+              : run
+                ? 'Source status changed'
+                : 'Vacancy no longer eligible',
         },
       });
       return next;

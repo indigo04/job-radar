@@ -34,6 +34,7 @@ export class TelegramController {
       channel: 'TELEGRAM' as const,
       recipient: target.recipient,
       sourceRunId: null,
+      isMonitor: false,
     };
   }
   /** Omit raw transport data and historical addresses from the private activity view. */

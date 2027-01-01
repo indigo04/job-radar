@@ -1,3 +1,4 @@
+import { recordAutomaticResult } from '../../notifications/scraper-monitor.js';
 import { recordSourceCheck } from '../../notifications/source-alerts.js';
 import { NotificationQueue } from '../../notifications/notification-queue.js';
 import { NotificationWorker } from '../../notifications/notification-worker.js';
@@ -268,6 +269,11 @@ export class TransactionalIngestionService {
           execution,
           this.queue,
         );
+        // Both transitions may occur in the same completion, so always evaluate both.
+        if (
+          await recordAutomaticResult(tx, this.queue, run.trigger, finishedAt)
+        )
+          alertQueued = true;
         if (execution.status === 'SUCCESS') {
           await tx.source.update({
             where: {

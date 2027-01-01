@@ -123,6 +123,7 @@ function fixture(
     },
     job: { findMany: vi.fn().mockResolvedValue([{ externalId: '42' }]) },
     source: { update: vi.fn() },
+    scraperMonitor: { update: vi.fn() },
     notification: { create: vi.fn() },
   };
   const transaction = vi.fn(
@@ -660,6 +661,22 @@ describe('source incident transitions under the lease lock', () => {
     expect(data.body).toContain('Оброблено: 1 · Відхилено: 1');
     expect(data.body).toContain('NORMALIZATION_FAILED');
     expect(data.body).not.toContain('Останній успіх');
+    expect(f.wake).toHaveBeenCalledOnce();
+  });
+  it('wakes after a real scheduled result even when there are no vacancies', async () => {
+    const f = fixture(
+      { ...run, trigger: 'LOCAL' },
+      [healthy],
+      undefined,
+      telegram,
+    );
+    f.tx.$queryRaw
+      .mockResolvedValueOnce([{ now }])
+      .mockResolvedValueOnce([{ now }])
+      .mockResolvedValueOnce([{ offline: true, lastResultAt: later(-7200) }]);
+    f.tx.notification.create.mockResolvedValue({ id: 'recovery' });
+    await f.complete();
+    expect(f.tx.notification.create.mock.calls[0][0].data.isMonitor).toBe(true);
     expect(f.wake).toHaveBeenCalledOnce();
   });
   it('recovers on a successful empty snapshot and ignores a healthy run', async () => {

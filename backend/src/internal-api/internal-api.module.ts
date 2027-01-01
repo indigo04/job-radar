@@ -1,4 +1,5 @@
 import { PublicationChecksController } from './publication-checks.controller.js';
+import { ScraperWatchdog } from '../notifications/scraper-monitor.js';
 import { NotificationWorker } from '../notifications/notification-worker.js';
 import { NotificationQueue } from '../notifications/notification-queue.js';
 import { MatchingService } from '../matching/matching.service.js';
@@ -43,6 +44,7 @@ import { ScrapeRunLeaseService } from './lease/scrape-run-lease.service.js';
     MatchingService,
     NotificationQueue,
     NotificationWorker,
+    ScraperWatchdog,
     JobPersistenceService,
     SkillPersistenceService,
     JobIngestionPersistenceService,

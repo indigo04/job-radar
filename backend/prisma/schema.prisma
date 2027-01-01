@@ -313,11 +313,25 @@ model ScrapeRun {
   @@map("scrape_runs")
 }
 
-/// Durable delivery for one publication or one source transition.
+/// The global clock advances only on committed automatic results.
+model ScraperMonitor {
+  id Int @id
+  lastResultAt DateTime?
+  offline Boolean @default(false)
+  /// Only the most recent transition is eligible for delayed delivery.
+  eventId String? @unique
+  event Notification? @relation(fields: [eventId], references: [id], onDelete: SetNull)
+
+  @@map("scraper_monitor")
+}
+
+/// Durable delivery for a publication, a source transition or scraper availability.
 model Notification {
   id String @id @default(uuid())
 
-  /// Exactly one subject per delivery. Source alerts are Telegram-only.
+  /// Exactly one subject per delivery. Operational alerts are Telegram-only.
+  isMonitor Boolean @default(false)
+  currentMonitor ScraperMonitor?
   jobId       String?
   job         Job?       @relation(fields: [jobId], references: [id], onDelete: Restrict)
   sourceRunId String?    @unique

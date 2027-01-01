@@ -78,6 +78,8 @@ Employer links are restricted to configured boards and sites. Missing feed entri
 
 Run `npm run build:timer` to bundle the isolated [Neon trigger handler](src/timer/index.ts) into `dist/timer/index.mjs`. This build uses esbuild and the Neon trigger SDK from the development dependencies. The Mac and GitHub CLI processes never import the timer. Follow the [external timer guide](../deploy/README.md#external-timer) for the dispatch secret and schedule. Do not add the dispatch token to the scraper environment.
 
+Run `npm run build:watchdog` separately to bundle the [wake handler](src/timer/watchdog.ts) into `dist/watchdog/index.mjs`. Its [Neon schedule](../deploy/README.md#watchdog-wake-timer) checks the public API every 20 minutes. Deploy only this bundle to the watchdog function. It has no GitHub dispatch or scraper credentials.
+
 ## Project setup
 
 Use `npm ci` from `scraper/` for offline development. For end-to-end collection, follow the [local setup](../README.md#run-locally).

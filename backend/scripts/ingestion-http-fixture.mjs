@@ -41,6 +41,8 @@ process.env.INTERNAL_API_KEY = API_KEY;
 process.env.MATCHING_PROFILE_JSON = '';
 process.env.MATCHING_PROFILE_PATH = 'matching-profile.example.json';
 
+const { ScraperWatchdog } = await import('../dist/notifications/scraper-monitor.js');
+
 const { NotificationWorker } = await import('../dist/notifications/notification-worker.js');
 
 const { MatchingService } = await import('../dist/matching/matching.service.js');
@@ -145,6 +147,7 @@ export async function createInstance() {
 
     matching: app.get(MatchingService),
     notifications: app.get(NotificationWorker),
+    watchdog: app.get(ScraperWatchdog),
 
     ingestion: app.get(TransactionalIngestionService),
 
@@ -405,9 +408,12 @@ export async function enableJobico() {
 }
 
 /** Remove only registered fixtures and verify exact restoration of the source rows. */
-async function restoreDatabase(sourceSnapshots) {
+async function restoreDatabase(sourceSnapshots, monitor) {
   await prisma.$transaction(
     async (tx) => {
+      // The isolated database was empty before the validator started.
+      await tx.scraperMonitor.update({ where: { id: 1 }, data: monitor });
+      await tx.notification.deleteMany({ where: { isMonitor: true } });
       for (const source of sourceSnapshots) {
         const externalIds = (fixtures.get(source.name) ?? []).map(
           (job) => job.externalId,
@@ -492,6 +498,10 @@ export async function withIngestionFixture(validate) {
     prisma = instance.prisma;
     await assertEmptyDatabase();
 
+    const monitor = await prisma.scraperMonitor.findUniqueOrThrow({
+      where: { id: 1 },
+      select: { offline: true, lastResultAt: true, eventId: true },
+    });
     const sourceSnapshots = await prisma.source.findMany({
       orderBy: { name: 'asc' },
     });
@@ -503,7 +513,7 @@ export async function withIngestionFixture(validate) {
     try {
       await validate(instance);
     } finally {
-      await restoreDatabase(sourceSnapshots);
+      await restoreDatabase(sourceSnapshots, monitor);
     }
   } finally {
     const results = await Promise.allSettled(apps.map((app) => app.close()));

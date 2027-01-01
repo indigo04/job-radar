@@ -1,5 +1,6 @@
 import { checkStartup } from './deployment/production.js';
 import { setupSwagger } from './openapi/swagger.js';
+import { ScraperWatchdog } from './notifications/scraper-monitor.js';
 import { NotificationWorker } from './notifications/notification-worker.js';
 import { NestFactory } from '@nestjs/core';
 
@@ -39,6 +40,7 @@ async function bootstrap(): Promise<void> {
   setupSwagger(app, process.env);
   await app.listen(process.env.PORT ?? 4000, '0.0.0.0');
   app.get(NotificationWorker).start();
+  app.get(ScraperWatchdog).start();
 }
 
 await bootstrap();

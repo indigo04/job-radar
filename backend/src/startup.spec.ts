@@ -43,6 +43,11 @@ describe('HTTP bootstrap', () => {
         credentials: true,
       });
       expect(start).toHaveBeenCalledAfter(app.listen);
+      expect(start).toHaveBeenCalledTimes(2);
+      expect(app.get.mock.calls.map(([token]) => token.name)).toEqual([
+        'NotificationWorker',
+        'ScraperWatchdog',
+      ]);
       expect(app.listen).toHaveBeenCalledWith(port ?? 4000, '0.0.0.0');
     },
   );

@@ -143,6 +143,26 @@ export class ScraperWatchdog implements OnModuleDestroy {
         const remaining =
           state.lastResultAt.getTime() + silence - now.getTime();
         if (remaining > 0) return Math.min(silence, remaining);
+        // The previous API can still commit results after the monitor migration.
+        // Consult history only when the stored clock would otherwise raise an alarm.
+        const latest = await tx.scrapeRun.findFirst({
+          where: {
+            trigger: { in: ['LOCAL', 'GITHUB_ACTIONS'] },
+            completionHash: { not: null },
+            finishedAt: { gt: state.lastResultAt },
+          },
+          orderBy: { finishedAt: 'desc' },
+          select: { finishedAt: true },
+        });
+        if (latest?.finishedAt) {
+          state.lastResultAt = latest.finishedAt;
+          await tx.scraperMonitor.update({
+            where: { id: 1 },
+            data: { lastResultAt: latest.finishedAt },
+          });
+          const delay = latest.finishedAt.getTime() + silence - now.getTime();
+          if (delay > 0) return Math.min(delay, silence);
+        }
         if (!(await tx.source.count({ where: { isEnabled: true } })))
           return silence;
         await transition(tx, chat.recipient, state.lastResultAt, now);

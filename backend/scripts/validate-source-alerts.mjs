@@ -169,6 +169,20 @@ await withIngestionFixture(
       where: { id: 1 },
       data: { lastResultAt: stale },
     });
+    // A release overlap leaves recent commits in run history but an old monitor row.
+    await watchdog.check();
+    assert.deepEqual((await state()).lastResultAt, lastResult);
+    assert.equal(await prisma.notification.count(), 2);
+    // Age only the automatic runs in this isolated, previously empty test database.
+    await prisma.scrapeRun.updateMany({
+      where: { trigger: 'LOCAL' },
+      data: { startedAt: new Date(stale.getTime() - 1000), finishedAt: stale },
+    });
+    await prisma.scraperMonitor.update({
+      where: { id: 1 },
+      data: { lastResultAt: stale },
+    });
+    await check('DOU', {}, 0, 'MANUAL');
     await Promise.all([idle(), watchdog.check(), watchdog.check()]);
     assert.equal((await state()).offline, true);
     assert.equal(calls.length, 3);

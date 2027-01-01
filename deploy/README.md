@@ -225,7 +225,7 @@ This schedule runs independently of `jobradar-backup`. It checks the public API 
 
 1. Run `npm --prefix scraper run build:watchdog` after installing the scraper dependencies. Zip only `scraper/dist/watchdog/index.mjs` as `index.mjs` at the archive root.
 2. Deploy a separate Node.js 24 Neon Function named `jobradarwatchdog` on the production branch. Set its public configuration `JOBRADAR_PUBLIC_API_URL` to the Railway root, for example `https://my-api.up.railway.app/api/v1`. The handler requires HTTPS and rejects redirects, credentials and query parameters. It needs no application secrets.
-3. Create the schedule `jobradar-watchdog` targeting `/wake` on that function every 20 minutes. Use three equally spaced UTC minutes, for example `17,37,57 * * * *`. Leave the GitHub schedule and function unchanged. Keep inherited triggers disabled on test branches.
+3. Create the schedule `jobradar-watchdog` targeting `/wake` on that function every 20 minutes with UTC cron `2,22,42 * * * *`. Leave the GitHub schedule and function unchanged. Keep inherited triggers disabled on test branches.
 4. Verify a plain POST returns 403. Check the scheduled function logs for `JobRadar watchdog API HTTP 200` and verify the [monitor clock](#verify-automatic-scraper-monitoring) separately. A 200 confirms API reachability only. Disable this trigger to pause wake requests.
 
 Sleep can add up to one normal 20-minute interval to the 60-minute threshold, plus scheduler and startup delays. Telegram delivery still depends on the API, PostgreSQL and Telegram being reachable. Check free-tier usage after enabling scheduled wake-ups.

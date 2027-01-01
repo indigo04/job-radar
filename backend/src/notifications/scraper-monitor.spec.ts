@@ -22,6 +22,7 @@ function fixture(
       sql[0].includes('FOR UPDATE') ? [state] : [{ now }],
     ),
     source: { count: vi.fn().mockResolvedValue(1) },
+    scrapeRun: { findFirst: vi.fn().mockResolvedValue(null) },
     scraperMonitor: { update: vi.fn() },
     notification: { create: vi.fn().mockResolvedValue({ id: 'event' }) },
   };
@@ -66,11 +67,35 @@ describe('automatic scraper silence', () => {
     }
     const almost = fixture(new Date(+old + 1));
     expect(await almost.monitor.check()).toBe(1);
+    expect(almost.tx.scrapeRun.findFirst).not.toHaveBeenCalled();
     expect(almost.wake).not.toHaveBeenCalled();
     const paused = fixture();
     paused.tx.source.count.mockResolvedValue(0);
     expect(await paused.monitor.check()).toBe(threshold);
     expect(paused.tx.notification.create).not.toHaveBeenCalled();
+  });
+
+  it('uses results committed by the previous API during deployment', async () => {
+    const f = fixture();
+    const finishedAt = new Date(+now - 60_000);
+    f.tx.scrapeRun.findFirst.mockResolvedValue({ finishedAt });
+    expect(await f.monitor.check()).toBe(threshold - 60_000);
+    expect(f.tx.scraperMonitor.update).toHaveBeenCalledWith({
+      where: { id: 1 },
+      data: { lastResultAt: finishedAt },
+    });
+    expect(f.wake).not.toHaveBeenCalled();
+    expect(f.tx.notification.create).not.toHaveBeenCalled();
+  });
+
+  it('uses the latest real result to measure a genuine gap across releases', async () => {
+    const f = fixture(new Date(+old - threshold));
+    f.tx.scrapeRun.findFirst.mockResolvedValue({ finishedAt: old });
+    await f.monitor.check();
+    expect(f.tx.notification.create.mock.calls[0][0].data.body).toContain(
+      '60 хв',
+    );
+    expect(f.wake).toHaveBeenCalledOnce();
   });
 
   it('marks one warning as current at the exact deadline and wakes only after commit', async () => {

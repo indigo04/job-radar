@@ -1,3 +1,5 @@
+import { recordSourceCheck } from '../../notifications/source-alerts.js';
+import { NotificationQueue } from '../../notifications/notification-queue.js';
 import { NotificationWorker } from '../../notifications/notification-worker.js';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { TracerService } from '@nestjs/observe';
@@ -22,7 +24,11 @@ import { isLeaseActive } from '../lease/lease-policy.js';
 
 import { readDatabaseTime } from '../lease/database-time.js';
 
-import { lockSourceForRun, failScrapeRun } from '../lease/lease-transaction.js';
+import {
+  lockSourceForRun,
+  failScrapeRun,
+  expireScrapeRun,
+} from '../lease/lease-transaction.js';
 
 import {
   scrapeRunNotFound,
@@ -70,6 +76,8 @@ export class TransactionalIngestionService {
     private readonly persistence: JobIngestionPersistenceService,
     @Inject(NotificationWorker)
     private readonly worker: Pick<NotificationWorker, 'wake'>,
+    @Inject(NotificationQueue)
+    private readonly queue: Pick<NotificationQueue, 'targets'>,
     @Optional()
     @Inject(TracerService)
     private readonly metrics?: ScrapeMetrics,
@@ -85,6 +93,7 @@ export class TransactionalIngestionService {
   ): Promise<IngestionCompletionResult> {
     const completionHash = hashCompletionResult(input.result);
 
+    let alertQueued = false;
     const outcome = await this.prisma.$transaction<CompletionOutcome>(
       async (tx) => {
         // All lease operations serialize on Source.
@@ -143,13 +152,13 @@ export class TransactionalIngestionService {
         // Check the lease before writing Jobs.
 
         if (!isLeaseActive(run, observedAt, config)) {
-          await failScrapeRun(
+          alertQueued = await expireScrapeRun(
             tx,
+            source,
             run.id,
             observedAt,
-            'Lease expired before completion',
+            this.queue,
           );
-
           return {
             kind: 'EXPIRED',
           };
@@ -251,6 +260,14 @@ export class TransactionalIngestionService {
           },
         });
 
+        alertQueued = await recordSourceCheck(
+          tx,
+          source,
+          run.id,
+          finishedAt,
+          execution,
+          this.queue,
+        );
         if (execution.status === 'SUCCESS') {
           await tx.source.update({
             where: {
@@ -285,7 +302,8 @@ export class TransactionalIngestionService {
         // A date advance can queue both channels even in an update-only run.
         if (
           !outcome.result.replayed &&
-          (outcome.result.persistence.jobsCreated > 0 ||
+          (alertQueued ||
+            outcome.result.persistence.jobsCreated > 0 ||
             outcome.result.persistence.jobsUpdated > 0)
         )
           this.worker.wake();
@@ -293,6 +311,7 @@ export class TransactionalIngestionService {
         return outcome.result;
 
       case 'EXPIRED':
+        if (alertQueued) this.worker.wake();
         throw leaseExpired();
 
       case 'DISABLED':

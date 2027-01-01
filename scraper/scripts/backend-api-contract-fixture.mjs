@@ -94,9 +94,11 @@ function fixture(payload) {
   const registry = new InternalSourcesController(
     new InternalSourcesService(db),
   );
+  const worker = { wake() {} };
+  const queue = { targets: [] };
   const runs = new InternalScrapeRunsController(
-    new ScrapeRunLeaseService(db, config),
-    new TransactionalIngestionService(db, config, persistence, { wake() {} }),
+    new ScrapeRunLeaseService(db, config, worker, queue),
+    new TransactionalIngestionService(db, config, persistence, worker, queue),
   );
 
   // Invoke the real handlers with the backend's input schemas. The client picks

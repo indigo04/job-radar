@@ -91,18 +91,28 @@ The ingestion transaction saves the message snapshot alongside the vacancy. A fi
 
 For dated listings, freshness starts 20 minutes before the previous successful collection, bounded to the last two hours after downtime. The upper bound allows five minutes of clock skew. Undated listings use first discovery. Replays and rescoring never backfill deliveries.
 
-Run one API replica. The HTTP worker wakes at startup and after an ingestion transaction commits new or updated jobs. A rollback or replay does not trigger delivery. During a backlog it claims at most one row per channel per pass, with at least 1.5 seconds between pass starts. The worker stops polling when no work remains. It schedules one timer for the earliest retry or abandoned claim, and a database error schedules a new check after one minute. A cold start picks up overdue work from PostgreSQL. Each attempt rechecks eligibility before sending. It processes only the current configured destinations. `SENT` means the provider acknowledged the request. A failure on one channel leaves the other channel independent. The worker uses a ten-second request timeout, a one-minute claim deadline and at most three attempts. Rate limits use delays of at least 30 and 60 seconds, extended by provider retry hints. Resend retries reuse the same message ID as an idempotency key within a conservative 23-hour window from creation. Telegram connection failures before submission (DNS, unreachable host or network, connection refused or connection timeout) use the bounded retry schedule. A request timeout, lost response, malformed receipt or server error leaves the delivery unconfirmed. Ambiguous Telegram results and abandoned Telegram claims are marked `FAILED` for manual review because the provider may already have delivered the message.
+Run one API replica. The HTTP worker wakes at startup and after a transaction commits new jobs, updated jobs or a source alert. A rollback or replay does not trigger delivery. During a backlog it claims at most one row per channel per pass, with at least 1.5 seconds between pass starts. The worker stops polling when no work remains. It schedules one timer for the earliest retry or abandoned claim, and a database error schedules a new check after one minute. A cold start picks up overdue work from PostgreSQL. Each attempt rechecks eligibility before sending. It processes only the current configured destinations. `SENT` means the provider acknowledged the request. A failure on one channel leaves the other channel independent. The worker uses a ten-second request timeout, a one-minute claim deadline and at most three attempts. Rate limits use delays of at least 30 and 60 seconds, extended by provider retry hints. Resend retries reuse the same message ID as an idempotency key within a conservative 23-hour window from creation. Telegram connection failures before submission (DNS, unreachable host or network, connection refused or connection timeout) use the bounded retry schedule. A request timeout, lost response, malformed receipt or server error leaves the delivery unconfirmed. Ambiguous Telegram results and abandoned Telegram claims are marked `FAILED` for manual review because the provider may already have delivered the message.
 
-Use **Profile → Telegram deliveries** to review failures. Confirm that the message is absent in the private chat before requesting a retry. The API allows one manual retry per failed delivery using its ID and exact update time. It resets the attempt counter for a fresh bounded cycle, preserves the publication key and checks eligibility again before sending. The email row remains unchanged. A queued retry does not guarantee delivery.
+Use **Profile → Telegram deliveries** to review vacancy delivery failures. Confirm that the message is absent in the private chat before requesting a retry. The API allows one manual retry per failed delivery using its ID and exact update time. It resets the attempt counter for a fresh bounded cycle, preserves the publication key and checks eligibility again before sending. The email row remains unchanged. A queued retry does not guarantee delivery.
 
 Inspect recent deliveries in PostgreSQL without displaying tokens or recipient addresses.
 
 ```sql
-SELECT "jobId", "publicationKey", channel, status, attempts, "sentAt", "errorMessage"
+SELECT "jobId", "sourceRunId", "publicationKey", channel, status, attempts, "sentAt", "errorMessage"
 FROM notifications ORDER BY "createdAt" DESC LIMIT 20;
 ```
 
 After building and running `npm run validate:lease-acquisition`, use `npm run validate:notifications` to verify rollback, repeat imports, concurrent claims and independent channel retries. The validator intercepts all delivery requests in its own process.
+
+### Source alerts
+
+With Telegram enabled, the backend tracks each enabled source independently in PostgreSQL. Three consecutive `FAILED` or `PARTIAL` runs in any combination queue one warning. An expired lease counts when the backend closes it during acquisition, heartbeat or completion. Skipped checks, request replays and HTTP retries do not increment the counter. A full `SUCCESS` resets the streak, including when no vacancies were found. Only an incident that reached three triggers a recovery message.
+
+The warning identifies the source, streak, Kyiv time and first validated issue code. Partial results include accepted and rejected counts. Raw provider messages stay out of Telegram. Source alerts use the same private chat and delivery retry rules as vacancy alerts. They bypass matching and email. The profile delivery list and manual retry action remain specific to vacancies.
+
+The source lock protects both the counter and the outbox write. Each transition has a unique `sourceRunId`. The worker checks current source state before sending a delayed alert. The backend cannot detect complete silence if both schedulers stop and no lease is checked. There is no additional polling.
+
+After `npm run validate:lease-acquisition`, run `npm run validate:source-alerts` locally. It mixes failed and partial runs, races duplicate completions on the local API, checks source isolation and observes one warning and one recovery with simulated Telegram delivery.
 
 ## Google owner sign-in
 

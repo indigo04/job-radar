@@ -1,3 +1,4 @@
+import type { Destination } from '../../notifications/notification-queue.js';
 import { Logger } from '@nestjs/common';
 import type { ScrapeMetrics } from '../ingestion/scrape-metrics.js';
 import { ConfigService } from '@nestjs/config';
@@ -51,6 +52,38 @@ const completion: CompleteScrapeRunInput = {
     issues: [],
   },
 };
+const partial = completeScrapeRunSchema.parse({
+  ...completion,
+  result: {
+    ...completion.result,
+    status: 'PARTIAL',
+    jobs: [
+      {
+        externalId: '1',
+        source: 'DOU',
+        title: 'Dev',
+        company: 'Test',
+        description: 'Role',
+        url: 'https://example.org',
+        category: 'BACKEND',
+        seniority: 'JUNIOR',
+        workFormat: 'REMOTE',
+        employmentType: 'FULL_TIME',
+        englishLevel: 'B1',
+        skills: ['SQL'],
+      },
+    ],
+    counts: { fetched: 2, normalized: 1, rejected: 1, duplicates: 0 },
+    issues: [
+      {
+        stage: 'NORMALIZE',
+        code: 'NORMALIZATION_FAILED',
+        message: 'invalid',
+        rawIndex: 1,
+      },
+    ],
+  },
+});
 const digest = hashCompletionResult(completion.result);
 const completed = {
   ...run,
@@ -73,6 +106,7 @@ function fixture(
   row: unknown = run,
   locked: unknown[] = [source],
   metrics?: ScrapeMetrics,
+  targets: Destination[] = [],
 ) {
   const tx = {
     $queryRaw: vi
@@ -89,6 +123,7 @@ function fixture(
     },
     job: { findMany: vi.fn().mockResolvedValue([{ externalId: '42' }]) },
     source: { update: vi.fn() },
+    notification: { create: vi.fn() },
   };
   const transaction = vi.fn(
     async (work: (client: typeof tx) => Promise<unknown>) => work(tx),
@@ -108,13 +143,15 @@ function fixture(
     { enqueue: vi.fn() },
   );
   const persist = vi.spyOn(persistence, 'persist');
-  const leases = new ScrapeRunLeaseService(db, config);
   const wake = vi.fn();
+  const queue = { targets };
+  const leases = new ScrapeRunLeaseService(db, config, { wake }, queue);
   const ingestion = new TransactionalIngestionService(
     db,
     config,
     persistence,
     { wake },
+    queue,
     metrics,
   );
   return {
@@ -397,38 +434,7 @@ describe('Transactional completion', () => {
   });
   it('persists accepted jobs without advancing lastSuccessAt for a partial result', async () => {
     const f = fixture();
-    const payload = completeScrapeRunSchema.parse({
-      ...completion,
-      result: {
-        ...completion.result,
-        status: 'PARTIAL',
-        jobs: [
-          {
-            externalId: '1',
-            source: 'DOU',
-            title: 'Dev',
-            company: 'Test',
-            description: 'Role',
-            url: 'https://example.org',
-            category: 'BACKEND',
-            seniority: 'JUNIOR',
-            workFormat: 'REMOTE',
-            employmentType: 'FULL_TIME',
-            englishLevel: 'B1',
-            skills: ['SQL'],
-          },
-        ],
-        counts: { fetched: 2, normalized: 1, rejected: 1, duplicates: 0 },
-        issues: [
-          {
-            stage: 'NORMALIZE',
-            code: 'NORMALIZATION_FAILED',
-            message: 'invalid',
-            rawIndex: 1,
-          },
-        ],
-      },
-    });
+    const payload = partial;
     const persistence = {
       jobsFound: 1,
       jobsCreated: 1,
@@ -549,4 +555,161 @@ describe('backend collection metrics', () => {
       warn.mockRestore();
     }
   });
+});
+
+describe('source incident transitions under the lease lock', () => {
+  const telegram: Destination[] = [
+    { channel: 'TELEGRAM', recipient: '12345', token: '1:test' },
+    {
+      channel: 'EMAIL',
+      recipient: 'owner@example.org',
+      from: 'alerts@example.org',
+      key: 'test',
+    },
+  ];
+  const healthy = {
+    ...source,
+    failureSince: null,
+    failureCount: 0,
+    lastSuccessAt: later(-3600),
+  };
+  const warning = { ...healthy, failureSince: later(-1200), failureCount: 2 };
+  const incident = { ...warning, failureCount: 3 };
+  const failed: CompleteScrapeRunInput = {
+    ...completion,
+    result: {
+      ...completion.result,
+      status: 'FAILED',
+      counts: { ...completion.result.counts, fetched: null },
+      issues: [
+        {
+          stage: 'FETCH',
+          code: 'HTTP_ERROR',
+          httpStatus: 503,
+          message: 'sensitive provider URL',
+        },
+      ],
+    },
+  };
+  it('keeps a transient failure, a quiet recovery and an ongoing outage silent', async () => {
+    for (const [state, outcome, expected] of [
+      [healthy, failed, 1],
+      [warning, completion, 0],
+      [incident, failed, 4],
+    ] as const) {
+      const f = fixture(run, [state], undefined, telegram);
+      await f.complete(outcome);
+      expect(f.tx.source.update).toHaveBeenCalledWith({
+        where: { id: source.id },
+        data: {
+          failureCount: expected,
+          failureSince: expected ? (state.failureSince ?? now) : null,
+        },
+      });
+      expect(f.tx.notification.create).not.toHaveBeenCalled();
+      expect(f.wake).not.toHaveBeenCalled();
+    }
+  });
+  it('reports the threshold crossing once without provider text or vacancy data', async () => {
+    const f = fixture(run, [warning], undefined, telegram);
+    await f.complete(failed);
+    expect(f.wake).toHaveBeenCalledOnce();
+    expect(f.tx.notification.create).toHaveBeenCalledOnce();
+    const { data } = f.tx.notification.create.mock.calls[0][0];
+    expect(data).toMatchObject({
+      sourceRunId: run.id,
+      channel: 'TELEGRAM',
+      recipient: '12345',
+    });
+    expect(data.body).toContain('DOU');
+    expect(data.body).toContain('HTTP_ERROR · HTTP 503');
+    expect(data.body).toContain('Останній успіх');
+    expect(data.body).not.toContain('sensitive');
+    expect(data).not.toHaveProperty('jobId');
+    const replay = fixture(
+      {
+        ...completed,
+        status: 'FAILED',
+        completionHash: hashCompletionResult(failed.result),
+      },
+      [incident],
+      undefined,
+      telegram,
+    );
+    expect((await replay.complete(failed)).replayed).toBe(true);
+    expect(replay.tx.source.update).not.toHaveBeenCalled();
+    expect(replay.tx.notification.create).not.toHaveBeenCalled();
+    expect(replay.wake).not.toHaveBeenCalled();
+  });
+  it('reports a partial collection separately and never treats it as recovery', async () => {
+    const f = fixture(
+      run,
+      [{ ...warning, lastSuccessAt: null }],
+      undefined,
+      telegram,
+    );
+    f.persist.mockResolvedValue({
+      jobsCreated: 0,
+      jobsUpdated: 0,
+      jobsFound: 1,
+      jobsSkipped: 1,
+    });
+    await f.complete(partial);
+    const { data } = f.tx.notification.create.mock.calls[0][0];
+    expect(data.body).toContain('неповний збір');
+    expect(data.body).toContain('Оброблено: 1 · Відхилено: 1');
+    expect(data.body).toContain('NORMALIZATION_FAILED');
+    expect(data.body).not.toContain('Останній успіх');
+    expect(f.wake).toHaveBeenCalledOnce();
+  });
+  it('recovers on a successful empty snapshot and ignores a healthy run', async () => {
+    const f = fixture(run, [incident], undefined, telegram);
+    await f.complete();
+    expect(f.tx.notification.create.mock.calls[0][0].data.body).toContain(
+      'збір відновлено',
+    );
+    expect(f.wake).toHaveBeenCalledOnce();
+    const healthyRun = fixture(run, [healthy], undefined, telegram);
+    await healthyRun.complete();
+    expect(healthyRun.wake).not.toHaveBeenCalled();
+  });
+  it('never wakes a worker after an outbox write rolls back', async () => {
+    const f = fixture(run, [warning], undefined, telegram);
+    f.tx.notification.create.mockRejectedValueOnce(Error('rollback'));
+    await expect(f.complete(failed)).rejects.toThrow('rollback');
+    expect(f.wake).not.toHaveBeenCalled();
+  });
+  it.each(['complete', 'heartbeat', 'acquire'] as const)(
+    'reports a committed expiry on %s only for an enabled source',
+    async (op) => {
+      const expired = { ...run, leaseExpiresAt: now };
+      const f = fixture(
+        op === 'acquire' ? null : expired,
+        [warning],
+        undefined,
+        telegram,
+      );
+      if (op === 'acquire') {
+        f.tx.scrapeRun.findFirst.mockResolvedValue(expired);
+        await f.acquire();
+      } else
+        await expect(f[op]()).rejects.toMatchObject(
+          rejectsWith('LEASE_EXPIRED'),
+        );
+      expect(f.wake).toHaveBeenCalledOnce();
+      expect(f.tx.notification.create.mock.calls[0][0].data.body).toContain(
+        'LEASE_EXPIRED',
+      );
+      const disabled = fixture(
+        expired,
+        [{ ...warning, isEnabled: false }],
+        undefined,
+        telegram,
+      );
+      await expect(disabled.complete()).rejects.toMatchObject(
+        rejectsWith('LEASE_EXPIRED'),
+      );
+      expect(disabled.tx.notification.create).not.toHaveBeenCalled();
+    },
+  );
 });

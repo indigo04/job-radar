@@ -524,3 +524,60 @@ it('never replays ambiguous disconnects or request timeouts', async () => {
     });
   }
 });
+
+describe('source alert delivery', () => {
+  const now = new Date();
+  const future = new Date(+now + 1000);
+  it.each([
+    ['FAILED', true, now, true],
+    ['PARTIAL', true, now, true],
+    ['SUCCESS', true, null, true],
+    ['FAILED', false, now, false],
+    ['FAILED', true, null, false],
+    ['FAILED', true, future, false],
+    ['SUCCESS', true, future, false],
+  ] as const)(
+    'checks %s with enabled=%s and current failure since %s',
+    async (status, isEnabled, failureSince, send) => {
+      const { service, findFirst, row, updateMany } = worker(telegram);
+      findFirst.mockResolvedValue({
+        ...row,
+        job: null,
+        sourceRun: {
+          status,
+          finishedAt: now,
+          source: { isEnabled, failureSince },
+        },
+      });
+      http.mockResolvedValue(
+        Response.json({ ok: true, result: { message_id: 1 } }),
+      );
+      await service.poll();
+      expect(http).toHaveBeenCalledTimes(Number(send));
+      expect(updateMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            status: send ? 'SENT' : 'FAILED',
+            errorMessage: send ? null : 'Source status changed',
+          }),
+        }),
+      );
+    },
+  );
+  it('does not deliver source alerts by email or rows without a subject', async () => {
+    const { service, findFirst, row } = worker(mail);
+    findFirst
+      .mockResolvedValueOnce({
+        ...row,
+        job: null,
+        sourceRun: {
+          status: 'SUCCESS',
+          source: { isEnabled: true, failureSince: null },
+        },
+      })
+      .mockResolvedValueOnce({ ...row, job: null, sourceRun: null });
+    await service.poll();
+    await service.poll();
+    expect(http).not.toHaveBeenCalled();
+  });
+});

@@ -88,7 +88,7 @@ node --env-file=.env.production dist/main.js once DJINNI DOU
 ```
 
 4. Keep notifications off for the first import. Verify the list, matching evidence and job details. Railway Free assigns the region. Check that each collection finishes within the backend transaction deadline, especially when the service and Neon are far apart. A repeated import should update existing jobs without duplicating them.
-5. Configure [Resend and/or Telegram](../backend/README.md#owner-notifications) in Railway, then set `NOTIFICATIONS_ENABLED=true` in the service variables and deploy. Check provider requirements before opting in. Alerts apply to new eligible jobs at **50 or above**. Verify delivery on the next qualifying vacancy. Optional [Observe](../README.md#optional-telemetry) credentials belong only on the backend.
+5. Configure [Resend and/or Telegram](../backend/README.md#owner-notifications) in Railway, then set `NOTIFICATIONS_ENABLED=true` in the service variables and deploy. Check provider requirements before opting in. Vacancy alerts apply to new eligible jobs at **50 or above**. The existing private Telegram chat also receives [source alerts](../backend/README.md#source-alerts) after three consecutive failed or partial runs and on recovery. Migration `20270101121000_source_alerts` starts counters at zero. No historical messages or new credentials are required. Verify delivery on the next qualifying vacancy. Optional [Observe](../README.md#optional-telemetry) credentials belong only on the backend.
 6. Enable the two independent schedules below. Avoid running the standalone timer alongside them.
 
 ### Verify alerts and telemetry

@@ -1,5 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { lockSourceForRun, failScrapeRun } from './lease-transaction.js';
+import type { SourceState } from '../../notifications/source-alerts.js';
+import { NotificationWorker } from '../../notifications/notification-worker.js';
+import { NotificationQueue } from '../../notifications/notification-queue.js';
+import {
+  lockSourceForRun,
+  failScrapeRun,
+  expireScrapeRun,
+} from './lease-transaction.js';
 import {
   Prisma,
   ScrapeStatus,
@@ -40,10 +47,7 @@ import type { LeaseHeartbeatResult } from './lease-heartbeat-result.js';
 import type { LeaseAcquisitionResult } from './lease-acquisition-result.js';
 
 /** Minimal source fields selected under the acquisition row lock. */
-interface LockedSource {
-  id: string;
-  isEnabled: boolean;
-}
+type LockedSource = SourceState;
 
 /** Distinguish renewal from terminal changes that must commit before an HTTP error. */
 type HeartbeatOutcome =
@@ -67,6 +71,10 @@ export class ScrapeRunLeaseService {
 
     @Inject(LeaseConfigService)
     private readonly leaseConfig: Pick<LeaseConfigService, 'getConfig'>,
+    @Inject(NotificationWorker)
+    private readonly worker: Pick<NotificationWorker, 'wake'>,
+    @Inject(NotificationQueue)
+    private readonly queue: Pick<NotificationQueue, 'targets'>,
   ) {}
 
   /**
@@ -105,6 +113,7 @@ export class ScrapeRunLeaseService {
     runId: string,
     input: HeartbeatScrapeRunInput,
   ): Promise<LeaseHeartbeatResult> {
+    let alertQueued = false;
     const outcome = await this.prisma.$transaction<HeartbeatOutcome>(
       async (tx) => {
         const source = await lockSourceForRun(tx, runId);
@@ -141,13 +150,13 @@ export class ScrapeRunLeaseService {
         const leaseExpiresAt = calculateRenewedLeaseExpiresAt(run, now, config);
 
         if (leaseExpiresAt === null) {
-          await failScrapeRun(
+          alertQueued = await expireScrapeRun(
             tx,
+            source,
             run.id,
             now,
-            'Lease expired before completion',
+            this.queue,
           );
-
           return {
             kind: 'EXPIRED',
           };
@@ -205,6 +214,7 @@ export class ScrapeRunLeaseService {
         return outcome.result;
 
       case 'EXPIRED':
+        if (alertQueued) this.worker.wake();
         throw leaseExpired();
 
       case 'DISABLED':
@@ -213,11 +223,12 @@ export class ScrapeRunLeaseService {
   }
 
   /** Replay matching active requests or replace an expired owner atomically. */
-  private acquireTransaction(
+  private async acquireTransaction(
     input: AcquireScrapeRunInput,
     leaseTokenHash: string,
   ): Promise<LeaseAcquisitionResult> {
-    return this.prisma.$transaction(
+    let alertQueued = false;
+    const result = await this.prisma.$transaction(
       async (tx) => {
         const source = await this.lockSource(tx, input.source);
 
@@ -285,11 +296,12 @@ export class ScrapeRunLeaseService {
           // Finalize the expired run before creating
           // a new one within the same transaction.
 
-          await failScrapeRun(
+          alertQueued = await expireScrapeRun(
             tx,
+            source,
             running.id,
             now,
-            'Lease expired before completion',
+            this.queue,
           );
         }
 
@@ -333,6 +345,8 @@ export class ScrapeRunLeaseService {
         timeout: 15000,
       },
     );
+    if (alertQueued) this.worker.wake();
+    return result;
   }
 
   /** Serialize competing acquisitions by source name and reject missing sources. */
@@ -342,7 +356,7 @@ export class ScrapeRunLeaseService {
   ): Promise<LockedSource> {
     const rows = await tx.$queryRaw<LockedSource[]>`
       SELECT
-        "id",
+        "id", "name"::text AS "name", "failureCount", "failureSince", "lastSuccessAt",
         "isEnabled"
       FROM public.sources
       WHERE "name" =

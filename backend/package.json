@@ -9,6 +9,7 @@
   "scripts": {
     "match:rescore": "node --env-file=.env dist/matching/rescore.js",
     "validate:publications": "node --env-file=.env scripts/validate-publications.mjs",
+    "validate:source-alerts": "node --env-file=.env scripts/validate-source-alerts.mjs",
     "validate:notifications": "node --env-file=.env scripts/validate-notifications.mjs",
     "validate:owner-auth": "node --env-file=.env scripts/validate-owner-auth.mjs",
     "validate:jobs-api": "node --env-file=.env scripts/validate-jobs-api.mjs",

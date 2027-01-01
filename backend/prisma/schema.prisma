@@ -153,6 +153,10 @@ model Source {
   /// Only a fully successful completion advances this timestamp.
   lastSuccessAt DateTime?
   lastAttemptAt DateTime?
+  /// Consecutive unsuccessful checks since the last full success.
+  failureCount Int @default(0)
+  /// Database time of the first observed failure, cleared on recovery.
+  failureSince DateTime?
 
   jobs       Job[]
   scrapeRuns ScrapeRun[]
@@ -265,6 +269,9 @@ model Skill {
 model ScrapeRun {
   id String @id @default(uuid())
 
+  /// Only the threshold crossing and the subsequent recovery have a delivery.
+  sourceAlert Notification?
+
   requestId String @unique @db.Uuid
 
   sourceId String
@@ -306,12 +313,15 @@ model ScrapeRun {
   @@map("scrape_runs")
 }
 
-/// Delivery record unique to a vacancy and recipient across retries.
+/// Durable delivery for one publication or one source transition.
 model Notification {
   id String @id @default(uuid())
 
-  jobId String
-  job   Job    @relation(fields: [jobId], references: [id])
+  /// Exactly one subject per delivery. Source alerts are Telegram-only.
+  jobId       String?
+  job         Job?       @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  sourceRunId String?    @unique
+  sourceRun   ScrapeRun? @relation(fields: [sourceRunId], references: [id], onDelete: Cascade)
 
   recipient String
   subject   String

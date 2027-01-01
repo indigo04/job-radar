@@ -105,6 +105,13 @@ export class NotificationWorker implements OnModuleDestroy {
       },
       orderBy: [{ availableAt: 'asc' }, { id: 'asc' }],
       include: {
+        sourceRun: {
+          select: {
+            status: true,
+            finishedAt: true,
+            source: { select: { isEnabled: true, failureSince: true } },
+          },
+        },
         job: {
           select: {
             title: true,
@@ -130,12 +137,21 @@ export class NotificationWorker implements OnModuleDestroy {
       now.getTime() - row.createdAt.getTime() >= EMAIL_RETRY_WINDOW_MS;
     const unknownTelegram =
       target.channel === 'TELEGRAM' && row.status === 'PROCESSING';
-    const eligible =
-      row.job.isActive &&
-      row.job.matchScore !== null &&
-      row.job.matchScore >= this.queue.minimum &&
-      allowsDevelopmentRole(row.job.title) &&
-      hasMatchEvidence(row.job.matchDetails);
+    // A delayed retry must not announce a resolved outage or a superseded recovery.
+    const run = row.sourceRun;
+    const eligible = run
+      ? target.channel === 'TELEGRAM' &&
+        run.source.isEnabled &&
+        (run.status === 'SUCCESS'
+          ? run.source.failureSince === null
+          : run.source.failureSince !== null &&
+            Number(run.finishedAt) >= Number(run.source.failureSince))
+      : row.job !== null &&
+        row.job.isActive &&
+        row.job.matchScore !== null &&
+        row.job.matchScore >= this.queue.minimum &&
+        allowsDevelopmentRole(row.job.title) &&
+        hasMatchEvidence(row.job.matchDetails);
     if (
       !eligible ||
       expiredEmail ||
@@ -148,7 +164,9 @@ export class NotificationWorker implements OnModuleDestroy {
           status: 'FAILED',
           errorMessage: eligible
             ? 'Delivery unconfirmed; review required'
-            : 'Vacancy no longer eligible',
+            : run
+              ? 'Source status changed'
+              : 'Vacancy no longer eligible',
         },
       });
       return next;

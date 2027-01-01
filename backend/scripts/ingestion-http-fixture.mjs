@@ -458,6 +458,8 @@ async function restoreDatabase(sourceSnapshots) {
             isEnabled: source.isEnabled,
             lastAttemptAt: source.lastAttemptAt,
             lastSuccessAt: source.lastSuccessAt,
+            failureCount: source.failureCount,
+            failureSince: source.failureSince,
             updatedAt: source.updatedAt,
           },
         });

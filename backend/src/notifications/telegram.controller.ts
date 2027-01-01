@@ -29,7 +29,12 @@ export class TelegramController {
   private destination() {
     const target = this.queue.targets.find((t) => t.channel === 'TELEGRAM');
     if (!target) throw new ConflictException('Telegram is disabled');
-    return { channel: 'TELEGRAM' as const, recipient: target.recipient };
+    // The profile activity feed and its manual resend action are vacancy-only.
+    return {
+      channel: 'TELEGRAM' as const,
+      recipient: target.recipient,
+      sourceRunId: null,
+    };
   }
   /** Omit raw transport data and historical addresses from the private activity view. */
   @Get()

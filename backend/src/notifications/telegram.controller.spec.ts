@@ -21,7 +21,7 @@ it('requires a current failed Telegram receipt, confirmation, session and origin
     worker as unknown as NotificationWorker,
   );
   await expect(controller.list('cookie')).rejects.toThrow('disabled');
-  const chat = { channel: 'TELEGRAM', recipient: '12345' };
+  const chat = { channel: 'TELEGRAM', recipient: '12345', sourceRunId: null };
   targets.push(chat);
   const date = new Date();
   const id = '6eae22d9-4cdb-4e34-a032-49153dcb8d91';

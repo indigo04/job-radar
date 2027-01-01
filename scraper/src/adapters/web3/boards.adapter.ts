@@ -1,11 +1,18 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { isAxiosError } from 'axios';
 import { JobSource } from '../../common/enums/job.enums.js';
 import type { JobSourceAdapter } from '../../common/interfaces/job-source-adapter.interface.js';
 import { delay } from '../../common/utils/delay.js';
 import { HttpService } from '../../http/http.service.js';
 import { developerListing } from '../developer-listing.js';
 import { ListingNormalizer, type TextListing } from '../listing.normalizer.js';
-import { careerJobs, findCards, findDetail } from './boards.parser.js';
+import {
+  type CareerCard,
+  careerDetail,
+  careerJobs,
+  findCards,
+  findDetail,
+} from './boards.parser.js';
 
 /** Bound direct public HTML reads and keep the scraper key out of provider requests. */
 @Injectable()
@@ -29,17 +36,17 @@ abstract class PublicBoard implements JobSourceAdapter<
   /** Use the shared skill and experience extractors for both boards. */
   normalizeJob(job: TextListing | { failedPage: string }) {
     if ('failedPage' in job)
-      throw Error('Unavailable public category: ' + job.failedPage);
+      throw Error('Unavailable public page: ' + job.failedPage);
     return this.normalizer.normalizeListing(this.source, job);
   }
 }
 
-/** Read the newest public category pages without an API token or detail fan-out. */
+/** Prefer embedded postings and resolve each remaining developer ID at most once. */
 @Injectable()
 export class Web3CareerAdapter extends PublicBoard {
   readonly source = JobSource.WEB3_CAREER;
-  async fetchJobs() {
-    const unique = new Map<string, TextListing>();
+  async fetchJobs(recentExternalIds: readonly string[] = []) {
+    const unique = new Map<string, CareerCard | TextListing>();
     const failed: { failedPage: string }[] = [];
     const categories = ['solidity', 'front-end', 'full-stack', 'dev+remote'];
     for (const category of categories) {
@@ -47,15 +54,35 @@ export class Web3CareerAdapter extends PublicBoard {
         const jobs = careerJobs(
           await this.read('https://web3.career/' + category + '-jobs'),
         );
-        for (const job of jobs)
-          if (developerListing(job)) unique.set(job.externalId, job);
+        for (const job of jobs) {
+          if ('description' in job || !unique.has(job.externalId))
+            unique.set(job.externalId, job);
+        }
       } catch (error) {
         // Keep the original transport failure if there are no usable results.
         if (failed.length === categories.length - 1) throw error;
         failed.push({ failedPage: category });
       }
     }
-    return [...unique.values(), ...failed];
+    const fresh = new Set(recentExternalIds);
+    const listings: TextListing[] = [];
+    for (const card of unique.values()) {
+      try {
+        if (!('description' in card) && fresh.has(card.externalId)) continue;
+        const job =
+          'description' in card
+            ? card
+            : careerDetail(card, await this.read(card.url));
+        if (developerListing(job)) listings.push(job);
+      } catch (error) {
+        const status = isAxiosError(error) ? error.response?.status : undefined;
+        if (status === 404 || status === 410) continue;
+        failed.push({ failedPage: 'job ' + card.externalId });
+        // Stop requesting details if the board denies access or throttles the client.
+        if (status === 403 || status === 429) break;
+      }
+    }
+    return [...listings, ...failed];
   }
 }
 

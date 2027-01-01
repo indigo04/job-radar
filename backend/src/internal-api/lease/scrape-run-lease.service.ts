@@ -385,9 +385,10 @@ export class ScrapeRunLeaseService {
     }
 
     // Anchor the six-hour window to the run so retries see the same cutoff.
-    // Only scheduled Robota.ua runs need hints. Manual imports always read all details.
+    // Restrict hints to detail-based adapters. Manual imports always read all details.
     const hints: Pick<LeaseAcquisitionResult, 'recentExternalIds'> =
-      source === 'ROBOTA_UA' && run.trigger !== 'MANUAL'
+      (source === 'ROBOTA_UA' || source === 'WEB3_CAREER') &&
+      run.trigger !== 'MANUAL'
         ? {
             recentExternalIds: (
               await tx.job.findMany({

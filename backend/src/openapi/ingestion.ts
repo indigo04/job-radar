@@ -67,7 +67,7 @@ export const ingestionSchemas = {
         .max(5000)
         .optional()
         .describe(
-          'Scheduled Robota.ua runs can skip detail requests for these active IDs observed within six hours.',
+          'Scheduled Robota.ua and Web3.career runs can skip detail requests for these active IDs observed within six hours.',
         ),
     }),
   ),

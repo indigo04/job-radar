@@ -178,16 +178,21 @@ describe('Database clock and source lease', () => {
       readDatabaseTime({ $queryRaw: vi.fn().mockResolvedValue(rows) }),
     ).rejects.toThrow('Invalid PostgreSQL clock');
   });
-  it.each(['LOCAL', 'GITHUB_ACTIONS'] as const)(
-    'scopes recent Robota.ua IDs to the acquired source and original start for %s',
-    async (trigger) => {
+  it.each([
+    ['LOCAL', 'ROBOTA_UA'],
+    ['GITHUB_ACTIONS', 'ROBOTA_UA'],
+    ['LOCAL', 'WEB3_CAREER'],
+    ['GITHUB_ACTIONS', 'WEB3_CAREER'],
+  ] as const)(
+    'scopes recent IDs to the original start for %s on %s',
+    async (trigger, source) => {
       const active = { ...run, trigger };
       for (const row of [null, active]) {
         const { tx, leases } = fixture(row);
         tx.scrapeRun.create.mockResolvedValue(active);
         const lease = await leases.acquire({
           ...input,
-          source: 'ROBOTA_UA',
+          source,
           trigger,
         });
         expect(lease.recentExternalIds).toEqual(['42']);
@@ -204,13 +209,16 @@ describe('Database clock and source lease', () => {
       }
     },
   );
-  it('forces a complete manual Robota.ua refresh', async () => {
-    const { tx, leases } = fixture();
-    expect(
-      await leases.acquire({ ...input, source: 'ROBOTA_UA' }),
-    ).not.toHaveProperty('recentExternalIds');
-    expect(tx.job.findMany).not.toHaveBeenCalled();
-  });
+  it.each(['ROBOTA_UA', 'WEB3_CAREER'] as const)(
+    'forces a complete manual %s refresh',
+    async (source) => {
+      const { tx, leases } = fixture();
+      expect(await leases.acquire({ ...input, source })).not.toHaveProperty(
+        'recentExternalIds',
+      );
+      expect(tx.job.findMany).not.toHaveBeenCalled();
+    },
+  );
   it('acquires a new lease after closing the expired owner', async () => {
     const { tx, acquire } = fixture(null);
     tx.scrapeRun.findFirst.mockResolvedValue({ ...run, leaseExpiresAt: now });

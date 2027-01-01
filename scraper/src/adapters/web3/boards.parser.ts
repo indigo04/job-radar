@@ -48,19 +48,54 @@ function postingText(value: string) {
   return text.parse(normalizeText(plain).replace(/\n{3,}/gu, '\n\n'));
 }
 
-/** Only pair unambiguous postings by employer and title. Promoted rows shift page order. */
-export function careerJobs(html: string): TextListing[] {
-  const $ = load(html);
-  const rows = $('tr[data-jobid]');
+/** A category can list a job without embedding its structured description. */
+export type CareerCard = Pick<
+  TextListing,
+  'externalId' | 'title' | 'company' | 'url' | 'city' | 'locationTypeText'
+>;
+
+/** Ignore unrelated schema blocks such as FAQ and breadcrumbs. */
+function postings($: ReturnType<typeof load>) {
   const jobs = [] as z.infer<typeof posting>[];
   for (const block of $('script[type="application/ld+json"]')) {
     const value = $(block).text();
     if (!value.includes('"JobPosting"')) continue;
     jobs.push(posting.parse(JSON.parse(value)));
   }
-  if (!rows.length || !jobs.length)
-    throw new Error('Missing Web3.career listings');
-  const result: TextListing[] = [];
+  return jobs;
+}
+
+/** The card supplies the workplace. The full posting supplies the original date. */
+function complete(card: CareerCard, job: z.infer<typeof posting>): TextListing {
+  return {
+    ...card,
+    title: job.title,
+    publishedAt: job.datePosted,
+    description: postingText(job.description),
+    employmentTypeText: job.employmentType,
+  };
+}
+
+/** Verify the exact canonical URL and employer. Card titles can be abbreviated. */
+export function careerDetail(card: CareerCard, html: string): TextListing {
+  const $ = load(html);
+  const jobs = postings($);
+  if (
+    $('link[rel="canonical"]').attr('href') !== card.url ||
+    jobs.length !== 1 ||
+    key(jobs[0].hiringOrganization.name) !== key(card.company)
+  )
+    throw new Error('Mismatched Web3.career job');
+  return complete(card, jobs[0]);
+}
+
+/** Pair unambiguous embedded descriptions or return validated cards for detail lookup. */
+export function careerJobs(html: string): (CareerCard | TextListing)[] {
+  const $ = load(html);
+  const rows = $('tr[data-jobid]');
+  if (!rows.length) throw new Error('Missing Web3.career listings');
+  const jobs = postings($);
+  const result: (CareerCard | TextListing)[] = [];
   for (const row of rows) {
     const id = text.parse($(row).attr('data-jobid'));
     const title = text.parse($(row).find('.job-title-mobile a').first().text());
@@ -72,29 +107,25 @@ export function careerJobs(html: string): TextListing[] {
     );
     if (!/^\/[a-z0-9_-]+\/\d+$/iu.test(path) || path.split('/')[2] !== id)
       throw new Error('Unexpected Web3.career link');
+    if (!developerTitle(title)) continue;
+    const city = normalizeText(
+      $(row).find('.job-location-mobile').text().replace('📍', ''),
+    ).trim();
+    const card = {
+      externalId: id,
+      title,
+      company,
+      url: 'https://web3.career' + path,
+      city,
+      locationTypeText: /^remote\b/iu.test(city) ? 'remote' : undefined,
+    };
     const matches = jobs.filter(
       (j) =>
         key(j.title) === key(title) &&
         key(j.hiringOrganization.name) === key(company),
     );
-    if (matches.length !== 1) continue;
-    const job = matches[0];
-    if (!developerTitle(job.title)) continue;
-    const city = normalizeText(
-      $(row).find('.job-location-mobile').text().replace('📍', ''),
-    ).trim();
-    // The visible workplace is more specific than this feed's generic TELECOMMUTE tag.
-    result.push({
-      externalId: id,
-      title: job.title,
-      company,
-      url: 'https://web3.career' + path,
-      publishedAt: job.datePosted,
-      description: postingText(job.description),
-      city,
-      locationTypeText: /^remote\b/iu.test(city) ? 'remote' : undefined,
-      employmentTypeText: job.employmentType,
-    });
+    if (matches.length === 1) result.push(complete(card, matches[0]));
+    else if (!matches.length) result.push(card);
   }
   return result;
 }

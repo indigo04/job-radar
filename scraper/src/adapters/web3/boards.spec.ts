@@ -5,7 +5,12 @@ import { AppModule } from '../../app.module.js';
 import { HttpService } from '../../http/http.service.js';
 import { executeSourceAdapter } from '../../scraper/scraper.service.js';
 import { Web3CareerAdapter, FindWeb3Adapter } from './boards.adapter.js';
-import { careerJobs, findCards, findDetail } from './boards.parser.js';
+import {
+  careerDetail,
+  careerJobs,
+  findCards,
+  findDetail,
+} from './boards.parser.js';
 
 vi.mock('../../common/utils/delay.js', () => ({ delay: vi.fn() }));
 const json = (
@@ -72,9 +77,9 @@ it('matches Web3.career schema by company and title rather than row order', () =
   );
   expect(() => careerJobs(html.replace('/job/5', '/job/6'))).toThrow('link');
   expect(() => careerJobs('<table/>')).toThrow('Missing');
-  expect(() => careerJobs('<table>' + row('1', 'Name') + '</table>')).toThrow(
-    'Missing',
-  );
+  expect(
+    careerJobs('<table>' + row('1', 'Sales Manager') + '</table>'),
+  ).toEqual([]);
 });
 it.each([
   ['2026-12-15T10:00:00+00:00', '2026-12-15T10:00:00.000Z'],
@@ -88,9 +93,9 @@ it.each([
     const jobs = careerJobs(
       html.replace(posting, posting.replace('2026-12-15 12:00:00 +0200', date)),
     );
-    expect(jobs.map((job) => job.publishedAt)).toEqual([
-      expected,
-      '2026-12-15T10:00:00.000Z',
+    expect(jobs).toMatchObject([
+      { publishedAt: expected },
+      { publishedAt: '2026-12-15T10:00:00.000Z' },
     ]);
   },
 );
@@ -111,9 +116,10 @@ it('repairs malformed list markup while preserving technology names and required
     'Build smart contracts with Solidity.',
     'strong&amp;gt;Requirements /strong&amp;gt; br&amp;gt; React &amp;amp; TypeScriptHave 4+ years of software engineering experienceHave shipped products.',
   );
-  expect(careerJobs(formatted)[0].description).toBe(
-    'Requirements\nReact & TypeScript\nHave 4+ years of software engineering experience\nHave shipped products.',
-  );
+  expect(careerJobs(formatted)[0]).toMatchObject({
+    description:
+      'Requirements\nReact & TypeScript\nHave 4+ years of software engineering experience\nHave shipped products.',
+  });
 });
 it('keeps the original FindWeb3 URL, company and description and rejects mismatched pages', () => {
   const cards = findCards(
@@ -193,6 +199,106 @@ it('isolates board leases and fetches only selected FindWeb3 details once', asyn
     expect((await executeSourceAdapter(app.get(FindWeb3Adapter))).status).toBe(
       'FAILED',
     );
+  } finally {
+    await app.close();
+  }
+});
+
+const cardsOnly =
+  '<table>' +
+  row('5', 'Solidity Developer Platm') +
+  row('6', 'Sales Manager') +
+  row('7', 'Software Engineer') +
+  '</table><script type="application/ld+json">{"@type":"FAQPage"}</script>';
+const careerPage = (id: string, title: string) =>
+  '<link rel="canonical" href="https://web3.career/job/' +
+  id +
+  '">' +
+  json(title);
+
+it('checks the canonical URL and employer before accepting the original job and date', () => {
+  const [card] = careerJobs(cardsOnly);
+  const page = careerPage('5', 'Solidity Developer Platform');
+  expect(careerDetail(card, page)).toMatchObject({
+    title: 'Solidity Developer Platform',
+    company: 'Chain',
+    externalId: '5',
+    city: 'Remote',
+    publishedAt: '2026-12-15T10:00:00.000Z',
+  });
+  for (const wrong of [
+    page.replace('/job/5', '/job/7'),
+    page.replace('Chain', 'Other'),
+    page + json('Other'),
+    '<html/>',
+  ]) {
+    expect(() => careerDetail(card, wrong)).toThrow('Mismatched');
+  }
+});
+
+it('resolves distinct developer cards once and honors recent IDs and embedded details', async () => {
+  const get = vi.fn(async (url: string) => {
+    if (url.endsWith('-jobs')) return cardsOnly;
+    return url.endsWith('/5')
+      ? careerPage('5', 'Solidity Developer Platform')
+      : careerPage('7', 'Software Engineer');
+  });
+  const app = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(HttpService)
+    .useValue({ get })
+    .compile();
+  try {
+    const adapter = app.get(Web3CareerAdapter);
+    const run = await executeSourceAdapter(adapter);
+    expect(run.status).toBe('SUCCESS');
+    expect(run.jobs.map((job) => job.externalId)).toEqual(['5', '7']);
+    expect(get.mock.calls.slice(4).map(([url]) => url)).toEqual([
+      'https://web3.career/job/5',
+      'https://web3.career/job/7',
+    ]);
+    get.mockClear();
+    expect(await adapter.fetchJobs(['5', '7'])).toEqual([]);
+    expect(get).toHaveBeenCalledTimes(4);
+    get.mockClear();
+    get.mockResolvedValueOnce(html);
+    expect(await adapter.fetchJobs()).toMatchObject([{ externalId: '5' }]);
+    expect(get).toHaveBeenCalledTimes(4);
+
+    get.mockImplementation(async (url) =>
+      url.endsWith('-jobs')
+        ? cardsOnly
+        : url.endsWith('/5')
+          ? '<html/>'
+          : careerPage('7', 'Software Engineer'),
+    );
+    const partial = await executeSourceAdapter(adapter);
+    expect(partial).toMatchObject({
+      status: 'PARTIAL',
+      counts: { rejected: 1 },
+      jobs: [{ externalId: '7' }],
+    });
+    expect(partial.issues[0].message).toContain('job 5');
+    for (const status of [404, 410, 403, 429, 503]) {
+      get.mockClear();
+      get.mockImplementation(async (url) => {
+        if (url.endsWith('-jobs')) return cardsOnly;
+        if (url.endsWith('/5'))
+          throw Object.assign(Error('HTTP error'), {
+            isAxiosError: true,
+            response: { status },
+          });
+        return careerPage('7', 'Software Engineer');
+      });
+      const result = await executeSourceAdapter(adapter);
+      const blocked = status === 403 || status === 429;
+      expect(get).toHaveBeenCalledTimes(blocked ? 5 : 6);
+      expect(result.status).toBe(
+        blocked ? 'FAILED' : status === 503 ? 'PARTIAL' : 'SUCCESS',
+      );
+      expect(result.jobs.map((j) => j.externalId)).toEqual(
+        blocked ? [] : ['7'],
+      );
+    }
   } finally {
     await app.close();
   }

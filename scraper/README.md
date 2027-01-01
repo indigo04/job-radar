@@ -23,6 +23,8 @@ Web3.career can serve category pages containing cards only. For each missing des
 
 The Web3.career parser accepts ISO 8601 publication times with an explicit offset or `Z` and older timestamps such as `2026-12-15 12:00:00 +0200`. It normalizes both to UTC and rejects invalid dates or missing time zones. Run `npm run diagnostics:live -- web3_career` to check all four categories without writing to the backend.
 
+After `npm run build`, run `npm run check:web3` or select **Actions → Check Web3.career → Run workflow** on `main`. This manual check reads all four categories without cached IDs, JobRadar credentials, snapshots or backend writes. Look for `WEB3_CAREER_CHECK` in the log. It requires a full success with at least one validated description. Empty, failed and partial runs fail the check. Counts describe adapter output after role filtering. This check does not update production health or trigger alerts.
+
 If one Web3.career category fails, the scraper retains listings from available categories and reports the failure. If all categories fail, the source fails. The fallback workflow exposes only a source identifier, status, error code and numeric HTTP status for failed or partial results.
 
 When extending the registry, check the case-sensitive board slug, employer identity, posting URLs and board size before activation. Run live diagnostics and check for rejected employers. Only the first successful inventory of the entire source is silent. A later employer addition to an already active source can trigger alerts for previously unseen IDs.

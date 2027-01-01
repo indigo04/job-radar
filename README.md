@@ -26,6 +26,8 @@ Djinni and DOU are enabled on a freshly seeded database. Jobico (XML) and [Robot
 
 The **Company careers** filter covers 70 employers across three direct websites and 67 employer-managed boards. These include Ideals, UFORCE, Sine Engineering, Apriorit, Developex and Gunzilla Games. The two dedicated Web3 employer feeds are separate.
 
+Run [Check Web3.career](.github/workflows/web3-career-check.yml) manually from Actions on `main` to verify the live parser from a GitHub runner. The check uses public pages only and prints counts and error codes. It does not change the fallback schedule or production data.
+
 Preview [Jobico, company careers and specialized Web3 boards](scraper/README.md#additional-sources) locally after installing dependencies. The Web3.career adapter reads missing descriptions from verified job pages and converts their original legacy or ISO publication timestamps to UTC. A change in date formatting alone cannot trigger a new alert.
 
 ```sh

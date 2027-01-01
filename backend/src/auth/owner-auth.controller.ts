@@ -39,8 +39,12 @@ export class OwnerAuthController {
   @Get('google')
   @signIn
   @Header('Cache-Control', 'no-store')
-  async start(@Res() res: Response, @Query('jobId') jobId?: unknown) {
-    const { verifier, url } = await this.auth.begin(jobId);
+  async start(
+    @Res() res: Response,
+    @Query('jobId') jobId?: unknown,
+    @Query('view') view?: unknown,
+  ) {
+    const { verifier, url } = await this.auth.begin(jobId, view);
     res.cookie(this.auth.settings().flowCookie, verifier, {
       ...this.cookieOptions(),
       maxAge: FLOW_TTL,

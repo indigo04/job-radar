@@ -2,6 +2,16 @@ import { test, expect } from "@playwright/test";
 import { authenticate } from "./session";
 import { archivedJob } from "./fixtures.mts";
 
+test("preserves only the archive destination when a session expires", async ({
+  page,
+}) => {
+  await page.goto("/account?view=archive&q=private");
+  await expect(
+    page.getByRole("link", { name: "Sign in with Google" }),
+  ).toHaveAttribute("href", /\/auth\/google\?view=archive$/);
+  await expect(page.getByText(archivedJob.title)).toHaveCount(0);
+});
+
 for (const width of [320, 768, 1440, 3840]) {
   test(
     "keeps archived postings and bookmarks accessible at " + width + "px",

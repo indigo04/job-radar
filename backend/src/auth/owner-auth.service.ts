@@ -30,10 +30,12 @@ export function cookieToken(
     .find((part) => part.startsWith(name + '='));
   const token = pair?.slice(name.length + 1);
   if (!token) return undefined;
-  const [secret, jobId, ...extra] = token.split('.');
+  const [secret, destination, ...extra] = token.split('.');
   if (!/^[A-Za-z0-9_-]{43}$/u.test(secret)) return undefined;
-  if (jobId === undefined) return secret;
-  return flow && !extra.length && z.uuid().safeParse(jobId).success
+  if (destination === undefined) return secret;
+  return flow &&
+    !extra.length &&
+    (destination === 'archive' || z.uuid().safeParse(destination).success)
     ? token
     : undefined;
 }
@@ -90,15 +92,21 @@ export class OwnerAuthService {
   }
 
   /** Store a ten-minute, single-use attempt. The browser alone holds the PKCE verifier. */
-  async begin(jobId?: unknown) {
-    const destination = z.uuid().optional().safeParse(jobId);
-    if (!destination.success)
-      throw new BadRequestException('Invalid vacancy ID');
+  async begin(jobId?: unknown, view?: unknown) {
+    const target = z
+      .object({
+        jobId: z.uuid().optional(),
+        view: z.literal('archive').optional(),
+      })
+      .safeParse({ jobId, view });
+    if (!target.success || (target.data.jobId && target.data.view))
+      throw new BadRequestException('Invalid sign-in destination');
     const settings = this.settings();
-    // Bind the optional UUID to this one attempt. The 80-character PKCE verifier
-    // stays in the HTTP-only cookie until exchange. No arbitrary redirect URL is accepted.
-    const verifier = destination.data
-      ? randomToken() + '.' + destination.data
+    // Bind one fixed view or a vacancy UUID to the original attempt.
+    // Search terms and arbitrary redirect URLs never enter the flow cookie.
+    const destination = target.data.jobId ?? target.data.view;
+    const verifier = destination
+      ? randomToken() + '.' + destination
       : randomToken();
     const state = randomToken();
     const client = new OAuth2Client(settings);
@@ -188,8 +196,10 @@ export class OwnerAuthService {
         },
       });
     });
-    const jobId = verifier.split('.')[1];
-    return { token, path: jobId ? '/jobs/' + jobId : '/account' };
+    const destination = verifier.split('.')[1];
+    if (destination === 'archive')
+      return { token, path: '/account?view=archive' };
+    return { token, path: destination ? '/jobs/' + destination : '/account' };
   }
 
   /** Recheck the configured subject and expiry on every browser read. */

@@ -4,6 +4,7 @@ import { it, expect, vi } from 'vitest';
 import { AppModule } from '../../app.module.js';
 import { HttpService } from '../../http/http.service.js';
 import { executeSourceAdapter } from '../../scraper/scraper.service.js';
+import { planVisit } from '../../scraper/publication-target.js';
 import { CareersAdapter } from './careers.adapter.js';
 import { breezyEmployers, breezyCards, breezyDetail } from './breezy.js';
 import { careerBoards } from './career-boards.js';
@@ -192,6 +193,57 @@ it('binds Breezy jobs to employer, immutable ID and validated detail content', (
     })[0].city,
   ).toBe('Remote only in Poland');
 });
+it.each([
+  ['ideals', 'Ideals'],
+  ['uforce', 'UFORCE'],
+  ['Sine%20Engineering', 'Sine Engineering'],
+] as const)(
+  'preserves the Ashby namespace for %s through closure checks',
+  (slug, company) => {
+    const board = careerBoards[0];
+    const url = 'https://jobs.ashbyhq.com/' + slug + '/' + id;
+    const [job] = board.parse(
+      { jobs: [{ ...ashby, jobUrl: url }] },
+      slug,
+      board.employers[slug],
+    );
+    expect(job).toMatchObject({ company, url, externalId: slug + ':' + id });
+    expect(planVisit('CAREERS', job.externalId, url)).toEqual({
+      kind: 'page',
+      url,
+    });
+    expect(planVisit('CAREERS', job.externalId, ashby.jobUrl)).toBeUndefined();
+  },
+);
+
+it.each([
+  ['apriorit', 'Apriorit'],
+  ['developex', 'Developex'],
+  ['gunzilla-games', 'Gunzilla Games'],
+] as const)(
+  'handles empty and newly populated Breezy boards for %s',
+  (slug, company) => {
+    const employer = breezyEmployers[slug];
+    expect(breezyCards([], slug, employer)).toEqual([]);
+    const url = entry.url.replace('uptech', slug);
+    const [job] = breezyCards(
+      [{ ...entry, url, company: { friendly_id: slug } }],
+      slug,
+      employer,
+    );
+    expect(job).toMatchObject({
+      company,
+      url,
+      externalId: 'breezy:' + slug + ':' + shortId,
+    });
+    expect(planVisit('CAREERS', job.externalId, url)).toEqual({
+      kind: 'page',
+      url,
+    });
+    expect(planVisit('CAREERS', job.externalId, entry.url)).toBeUndefined();
+  },
+);
+
 it('keeps the employer namespaces and public board URLs unique', () => {
   const ids = careerBoards.flatMap((board) => Object.keys(board.employers));
   expect(new Set(ids).size).toBe(ids.length);

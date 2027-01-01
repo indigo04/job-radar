@@ -16,8 +16,8 @@ export default async function Account({
   searchParams: Promise<SearchParams>;
 }) {
   const owner = await readPrivate<Owner>("/auth/me");
-  if (!owner) return <SignIn />;
   const params = await searchParams;
+  if (!owner) return <SignIn archive={params.view === "archive"} />;
   const query = listQuery(params);
   return (
     <Workspace

@@ -154,6 +154,12 @@ it("does not send absent or malformed credentials and preserves a valid sign-in 
   expect(renderToStaticMarkup(await account())).toContain(
     "Sign in with Google",
   );
+  expect(
+    renderToStaticMarkup(await account({ view: "archive", q: "private" })),
+  ).toContain('href="' + api + '/auth/google?view=archive"');
+  expect(
+    renderToStaticMarkup(await account({ view: "//other.example" })),
+  ).toContain('href="' + api + '/auth/google"');
   expect(renderToStaticMarkup(await show(id))).toContain(
     api + "/auth/google?jobId=" + id,
   );
@@ -163,6 +169,17 @@ it("does not send absent or malformed credentials and preserves a valid sign-in 
   );
   await expect(show("../profile")).rejects.toThrow("NOT_FOUND");
   expect(http).not.toHaveBeenCalled();
+});
+
+it("returns to the archive without exposing filters after a rejected session", async () => {
+  http.mockResolvedValueOnce(failed(401));
+  const page = renderToStaticMarkup(
+    await account({ view: "archive", q: "confidential", job: id }),
+  );
+  expect(page).toContain('href="' + api + '/auth/google?view=archive"');
+  expect(page).not.toContain("confidential");
+  expect(page).not.toContain(id);
+  expect(http).toHaveBeenCalledTimes(1);
 });
 
 it("keeps identity and expired sessions out of unauthorized responses", async () => {

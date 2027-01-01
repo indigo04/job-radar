@@ -66,7 +66,12 @@ export const signIn = applyDecorators(
   ApiOperation({
     summary: 'Start Google sign-in in the browser',
     description:
-      'Uses OAuth state, nonce and PKCE. The optional job ID selects the destination after sign-in.',
+      'Uses OAuth state, nonce and PKCE. Choose at most one destination, either a vacancy ID or the archive view.',
+  }),
+  ApiQuery({
+    name: 'view',
+    required: false,
+    schema: { type: 'string', enum: ['archive'] },
   }),
   ApiQuery({ name: 'jobId', required: false, schema: schema(z.uuid()) }),
   redirect(
@@ -74,7 +79,7 @@ export const signIn = applyDecorators(
     'Google consent page.',
     'Sets the ten-minute HTTP-only flow cookie.',
   ),
-  failure(400, 'Invalid vacancy UUID.'),
+  failure(400, 'Invalid or conflicting sign-in destinations.'),
   unavailable,
 );
 export const callback = applyDecorators(

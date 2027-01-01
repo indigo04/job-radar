@@ -51,6 +51,9 @@ it.each([
   ['Full-Stack Developer (.NET + React)', 'stack'],
   ['React + Node.js Developer', null],
   ['Програміст BAS', 'stack'],
+  ['RPA Розробник (UiPath)', 'stack'],
+  ['Frontend Engineer (Pixi.js)', null],
+  ['Node.js Developer (UiPath integration)', null],
   ['Розробник BAF', 'stack'],
   ['Програміст 1С:Підприємство', 'stack'],
   ['1C / BAS Developer', 'stack'],
@@ -76,6 +79,82 @@ it.each([
     ).toBe(reason);
   },
 );
+
+it.each([
+  [
+    'React Native Developer',
+    'Must have\n1+ year commercial React Native experience',
+    'stack',
+  ],
+  [
+    'React Native Mobile Developer (Expo / TypeScript)',
+    "Обов'язковий практичний досвід саме з React Native.",
+    'stack',
+  ],
+  [
+    'Junior Developer',
+    'Commercial experience with React Native is required.',
+    'stack',
+  ],
+  [
+    'React Native Engineer',
+    'Комерційний досвід роботи з React Native.',
+    'stack',
+  ],
+  ['Mobile Developer', 'Must have experience with React Native.', 'stack'],
+  [
+    'Frontend Developer',
+    'Nice to have: commercial React Native experience.',
+    null,
+  ],
+  ['React Developer', 'React Native experience is not required.', null],
+  ['Frontend Developer', 'React or React Native experience required.', null],
+  ['React Developer', 'We also have a React Native team.', null],
+  ['React Developer', 'No prior React Native experience required.', null],
+  [
+    'React Developer',
+    'Must have React, working alongside a React Native team.',
+    null,
+  ],
+  [
+    'React Developer',
+    'Professional experience in React Native is a bonus.',
+    null,
+  ],
+  ['Frontend Developer', 'Будемо раді досвіду з React Native.', null],
+])(
+  'checks mobile experience separately for %s — %s',
+  (title, description, expected) => {
+    const job = { title, description, experienceYears: null };
+    expect(exclusionReason(job, profile, [], [])).toBe(expected);
+    expect(
+      exclusionReason(
+        job,
+        {
+          ...profile,
+          sharedSkills: [...profile.sharedSkills, 'React Native'],
+        },
+        [],
+        [],
+      ),
+    ).toBeNull();
+  },
+);
+
+it('accepts an explicit UiPath skill for automation roles', () => {
+  const job = { title: 'RPA Розробник (UiPath)', experienceYears: null };
+  expect(
+    exclusionReason(
+      job,
+      {
+        ...profile,
+        sharedSkills: [...profile.sharedSkills, 'UiPath'],
+      },
+      [],
+      [],
+    ),
+  ).toBeNull();
+});
 
 it('excludes a remote BAS job despite neutral points and follows explicit profile changes', () => {
   const vacancy: Parameters<typeof scoreVacancy>[0] = {

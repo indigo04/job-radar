@@ -201,6 +201,18 @@ await withIngestionFixture(async ({ baseUrl, prisma, persistence }) => {
     assert.equal((await request('/jobs', { headers })).status, 401);
     assert.equal(await prisma.ownerSession.count(), 0);
     const id = list.items[0].id;
+    const archiveLogin = await attempt({}, '?view=archive');
+    const archiveResponse = await archiveLogin();
+    assert.equal(
+      archiveResponse.headers.get('location'),
+      frontend + '/account?view=archive',
+    );
+    headers.cookie = cookie(archiveResponse, 'jr_session');
+    assert.equal(
+      (await request('/jobs?view=archive', { headers })).status,
+      200,
+    );
+    assert.equal((await logout(frontend)).status, 303);
     const loginForJob = await attempt({}, '?jobId=' + id);
     const redirected = await loginForJob();
     assert.equal(redirected.headers.get('location'), frontend + '/jobs/' + id);

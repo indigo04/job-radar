@@ -59,7 +59,7 @@ Version 3 stores the first explicit mismatch in `matchDetails.exclusionReason`. 
 
 - `occupation` covers recognized unrelated titles such as sales, marketing, AML/KYC and QA. A Web3 domain or a JavaScript testing tool cannot establish a developer role.
 - `experience` applies when a stated minimum exceeds the most experienced track by more than 12 months. `seniority` applies to positions limited to Senior or Lead when the most experienced track has under 24 months. Both checks require experience data for every track.
-- `stack` applies when none of the recognized language families in the title match the profile. When the title names no family, the check uses explicitly required tags. Related frameworks count toward the same family, so a JavaScript developer can still see Vue opportunities. An explicitly mandatory second language can rule out a mixed stack. Unknown stacks stay visible.
+- `stack` applies when none of the recognized language families in the title match the profile. When the title names no family, the check uses explicitly required tags. Related frameworks count toward the same family, so a JavaScript developer can still see Vue opportunities. An explicitly mandatory second language can rule out a mixed stack. UiPath is evaluated separately for automation jobs. Explicit requirements for commercial React Native experience need React Native in the profile, even when React and TypeScript match. Optional mobile experience and explicit web alternatives remain eligible. Unknown stacks stay visible.
 
 Ingestion writes scores in the same transaction as the job and its skills. After upgrading the matcher, use **Save & rescore** in the profile editor to refresh older records without sending alerts. After manually editing the profile file, restart the backend and run `npm run build` followed by `npm run match:rescore` from this directory. Rescoring takes the same per-source lock as ingestion, works in batches of 100, and preserves observation dates. To exercise changed criteria on all 575 offline fixtures, prepare the test database with `npm run validate:lease-acquisition`, then run `npm run validate:matching`.
 
@@ -122,8 +122,8 @@ From `backend/`, run `npx --no-install prisma generate --config prisma7.config.t
 
 | Route | Behavior |
 | --- | --- |
-| `GET /api/v1/auth/google` | Creates a single-use ten-minute attempt and redirects to Google with state, a nonce and a PKCE challenge. Optional `jobId` must be a UUID. Invalid IDs return 400. |
-| `GET /api/v1/auth/google/callback` | Validates the response and the configured subject, creates a 12-hour HTTP-only session and redirects to `/jobs/<id>` for a vacancy sign-in or `/account` otherwise. The destination is bound to the original verifier and always uses the configured frontend origin. |
+| `GET /api/v1/auth/google` | Creates a single-use ten-minute attempt and redirects to Google with state, a nonce and a PKCE challenge. Pass either a vacancy UUID as `jobId` or `view=archive` to reopen the archive. Invalid or conflicting destinations return 400. |
+| `GET /api/v1/auth/google/callback` | Validates the response and the configured subject, creates a 12-hour HTTP-only session and redirects to `/jobs/<id>` for a vacancy, `/account?view=archive` for the archive or `/account` by default. The destination is bound to the original verifier and always uses the configured frontend origin. |
 | `GET /api/v1/auth/me` | Returns the owner's name and email for a valid session. |
 | `POST /api/v1/auth/logout` | Accepts the configured frontend or API origin, revokes the session, clears the cookie and redirects home. |
 

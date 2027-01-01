@@ -16,6 +16,7 @@ const families = [
   /\bswift\b/iu,
   /\bdart\b/iu,
   /\bscala\b/iu,
+  /\bui[ -]?path\b/iu,
   /(?:\bc#|\.net\b|\bdotnet\b)/iu,
   /\bc\+\+/iu,
   // BAS applications run on BAF. Older titles also use 1C with either Latin or Cyrillic C.
@@ -28,6 +29,13 @@ type Vacancy = {
   description?: string;
 };
 type Evidence = { skill: string; priority: string };
+
+// Web React experience alone cannot meet a requirement to have shipped native apps.
+const native = /\breact[ -]?native\b/iu;
+const nativeExperience =
+  /\b(?:commercial|professional|production|hands-on) (?:react[ -]?native experience|experience (?:with|in) react[ -]?native)\b|\b(?:must[ -]have|mandatory|required)[:\s]+(?:experience (?:with|in) )?react[ -]?native\b|\breact[ -]?native (?:experience )?(?:is )?(?:required|mandatory)\b|(?:обов[’'ʼ]язков\p{L}*|комерційний) (?:практичний )?досвід (?:роботи )?(?:саме )?(?:з |у |в )?react[ -]?native\b/iu;
+const alternativeOrOptional =
+  /\bor\b|або|nice to have|preferred|as a plus|would be a plus|integration|\bapi\b|not required|\bno (?:prior )?(?:commercial )?react[ -]?native experience|optional|not mandatory|a bonus|буде (?:плюсом|перевагою)|не обов[’'ʼ]язков/iu;
 
 /** Use explicit title or required stack evidence. Never exclude solely for missing data. */
 export function exclusionReason(
@@ -73,14 +81,19 @@ export function exclusionReason(
   // Keep alternatives and integration references open, including work against external APIs.
   if (familiar.length) {
     const clauses = (job.description ?? '').split(/[\n;•]|\. (?=[A-Z])/u);
+    if (
+      !known.some((skill) => native.test(skill)) &&
+      clauses.some(
+        (line) =>
+          nativeExperience.test(line) && !alternativeOrOptional.test(line),
+      )
+    )
+      return 'stack';
     const mandatory = clauses.filter(
       (line) =>
         /\b(?:required|must have|mandatory|commercial experience with|(?:years?|yrs?) (?:of )?(?:professional )?experience (?:with|in))\b|обов’язково|комерційний досвід/iu.test(
           line,
-        ) &&
-        !/\bor\b|або|nice to have|preferred|as a plus|would be a plus|integration|\bapi\b|not required/iu.test(
-          line,
-        ),
+        ) && !alternativeOrOptional.test(line),
     );
     const combined =
       /\s(?:\+|and|&|та)\s/iu.test(job.title) &&

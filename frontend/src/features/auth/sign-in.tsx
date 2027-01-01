@@ -4,7 +4,18 @@ import { apiUrl } from "../../lib/api-url";
 import { ArrowUpRight } from "lucide-react";
 
 /** Use the same owner sign-in screen for a new visit and an expired vacancy link. */
-export function SignIn({ jobId }: { jobId?: string }) {
+export function SignIn({
+  jobId,
+  archive,
+}: {
+  jobId?: string;
+  archive?: boolean;
+}) {
+  const destination = jobId
+    ? "?jobId=" + jobId
+    : archive
+      ? "?view=archive"
+      : "";
   return (
     <main className="m-auto w-[90%] max-w-sm py-8 text-center">
       <div
@@ -40,7 +51,7 @@ export function SignIn({ jobId }: { jobId?: string }) {
       </p>
       <a
         className={primary + " mt-7 w-full py-4 text-base"}
-        href={apiUrl("/auth/google") + (jobId ? "?jobId=" + jobId : "")}
+        href={apiUrl("/auth/google") + destination}
       >
         Sign in with Google <ArrowUpRight />
       </a>

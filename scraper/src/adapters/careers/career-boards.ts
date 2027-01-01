@@ -47,6 +47,10 @@ export const careerBoards = [
       unicornpro: 'Unicorn Pro',
       boosters: 'Boosters',
       mindly: 'Mindly',
+      ideals: 'Ideals',
+      uforce: 'UFORCE',
+      // Ashby returns the encoded board name in both the feed and posting URLs.
+      'Sine%20Engineering': 'Sine Engineering',
     },
     url: (slug: string) =>
       'https://api.ashbyhq.com/posting-api/job-board/' + slug,

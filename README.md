@@ -24,7 +24,7 @@ The [deployment guide](deploy/README.md) covers Vercel Hobby (Next.js), Railway 
 
 Djinni and DOU are enabled on a freshly seeded database. Jobico (XML) and [Robota.ua](scraper/README.md#robotaua) (JSON search and full details) are opt-in. Work.ua remains disabled because the search page challenged direct HTTP requests. No browser or email access is required for collection.
 
-The **Company careers** filter covers 64 employers across three direct websites and 61 employer-managed boards. The two dedicated Web3 employer feeds are separate.
+The **Company careers** filter covers 70 employers across three direct websites and 67 employer-managed boards. These include Ideals, UFORCE, Sine Engineering, Apriorit, Developex and Gunzilla Games. The two dedicated Web3 employer feeds are separate.
 
 Preview [Jobico, company careers and specialized Web3 boards](scraper/README.md#additional-sources) locally after installing dependencies.
 
@@ -52,11 +52,11 @@ A returning posting with the same ID becomes visible again if it still matches t
 
 Open **Archive** at [the local account page](http://localhost:3000/account?view=archive) to search confirmed closures. The default order is **Last closed**. Choose **Best match** for score order. The date records when JobRadar confirmed the closure. Matching exclusions still apply. A posting can appear in Archive while another board still accepts applications for the same vacancy.
 
-Open a card or an old Telegram or email link to read the stored description, the source’s closure reason and **Publication history**. Only live alternatives appear under **Where to apply**. A returning posting leaves the archive and keeps its earlier history. The timeline includes first observations, confirmed closures, returns and publication dates advanced by at least 24 hours. Earlier renewals without recorded events cannot be reconstructed.
+Signing in from the archive returns you to the archive with default filters. Open a card or an old Telegram or email link to read the stored description, the source’s closure reason and **Publication history**. Only live alternatives appear under **Where to apply**. A returning posting leaves the archive and keeps its earlier history. The timeline includes first observations, confirmed closures, returns and publication dates advanced by at least 24 hours. Earlier renewals without recorded events cannot be reconstructed.
 
 ## Rank vacancies
 
-Copy the [example profile](backend/matching-profile.example.json) to `backend/matching-profile.local.json`, enter your skills by career track, and set `MATCHING_PROFILE_PATH=matching-profile.local.json` in `backend/.env`. The local profile is ignored by Git. Add or remove skills in a track or in the shared list. Use one profile-wide `"skillLevels": {"React":"advanced"}` map for proficiency. For a Ukraine-based search, `REMOTE_OR_RELOCATION` hides explicit geographic conflicts and office-only or hybrid jobs without a relocation option. A missing library such as Pixi.js can lower a score without hiding the vacancy. A choice of frontend frameworks counts once. Restart the backend after editing the file manually. The dashboard updates skills and scores directly. New observations are scored automatically. To apply the current profile to previously stored vacancies, run the following from the repository root with PostgreSQL running.
+Copy the [example profile](backend/matching-profile.example.json) to `backend/matching-profile.local.json`, enter your skills by career track, and set `MATCHING_PROFILE_PATH=matching-profile.local.json` in `backend/.env`. The local profile is ignored by Git. Add or remove skills in a track or in the shared list. Use one profile-wide `"skillLevels": {"React":"advanced"}` map for proficiency. For a Ukraine-based search, `REMOTE_OR_RELOCATION` hides explicit geographic conflicts and office-only or hybrid jobs without a relocation option. A missing library such as Pixi.js can lower a score without hiding the vacancy. Web React alone does not satisfy mandatory React Native experience. UiPath is a separate platform for automation roles. A choice of frontend frameworks counts once. Restart the backend after editing the file manually. The dashboard updates skills and scores directly. New observations are scored automatically. To apply the current profile to previously stored vacancies, run the following from the repository root with PostgreSQL running.
 
 ```sh
 npm --prefix backend run build

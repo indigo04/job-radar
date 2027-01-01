@@ -18,6 +18,9 @@ export const breezyEmployers = {
   beter: 'BETER',
   'helpware-inc': 'Helpware',
   'atlas-technica': 'Atlas Technica',
+  apriorit: 'Apriorit',
+  developex: 'Developex',
+  'gunzilla-games': 'Gunzilla Games',
 } as const;
 
 const text = z.string().trim().min(1);

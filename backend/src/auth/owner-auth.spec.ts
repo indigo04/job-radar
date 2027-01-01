@@ -169,6 +169,40 @@ describe('Google owner sign-in', () => {
       'http://localhost:3000/jobs/' + id,
     );
   });
+  it('binds the archive view to a single sign-in and rejects conflicting destinations', async () => {
+    const { controller, response, res } = setup();
+    const id = '9eec2850-26b8-4c45-ae2e-fd12b402360e';
+    for (const view of [
+      '//other.example',
+      ['archive', 'archive'],
+      'archive.more',
+    ]) {
+      await expect(
+        controller.start(response, undefined, view),
+      ).rejects.toMatchObject({ status: 400 });
+    }
+    await expect(
+      controller.start(response, id, 'archive'),
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(controller.start(response, 'archive')).rejects.toMatchObject({
+      status: 400,
+    });
+    expect(res.cookie).not.toHaveBeenCalled();
+    await controller.start(response, undefined, 'archive');
+    const value = res.cookie.mock.calls[0][1] as string;
+    expect(value).toMatch(/^[a-zA-Z0-9_-]{43}\.archive$/u);
+    expect(cookieToken('jr_session=' + value, 'jr_session')).toBeUndefined();
+    vi.spyOn(google, 'getToken').mockResolvedValue({
+      tokens: { id_token: 'id' },
+    });
+    vi.spyOn(google, 'verifyIdToken').mockResolvedValue(
+      new LoginTicket('id', { ...identity, nonce: hash('nonce:' + value) }),
+    );
+    await controller.callback('jr_flow=' + value, 'state', 'code', response);
+    expect(res.redirect).toHaveBeenLastCalledWith(
+      'http://localhost:3000/account?view=archive',
+    );
+  });
   it('checks ID-token audience and rotates the verifier into a persisted session', async () => {
     const { controller, rows, tx, response, res } = setup({
       FRONTEND_URL: 'https://ui.example',

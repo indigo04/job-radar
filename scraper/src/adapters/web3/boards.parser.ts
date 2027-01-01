@@ -6,11 +6,23 @@ import type { TextListing } from '../listing.normalizer.js';
 import { developerTitle } from '../developer-listing.js';
 
 const text = z.string().trim().min(1);
+/** Convert legacy timestamps to ISO before validating the calendar date and explicit zone. */
+const postedAt = z
+  .string()
+  .transform((value) =>
+    value.replace(
+      /^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d) ([+-]\d\d)(\d\d)$/u,
+      '$1T$2$3:$4',
+    ),
+  )
+  .pipe(z.iso.datetime({ offset: true }))
+  .transform((value) => new Date(value).toISOString());
+
 const posting = z.object({
   '@type': z.literal('JobPosting'),
   title: text,
   description: text,
-  datePosted: z.string().regex(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d [+-]\d{4}$/u),
+  datePosted: postedAt,
   hiringOrganization: z.object({ name: text }),
   employmentType: text.optional(),
 });
@@ -72,15 +84,12 @@ export function careerJobs(html: string): TextListing[] {
       $(row).find('.job-location-mobile').text().replace('📍', ''),
     ).trim();
     // The visible workplace is more specific than this feed's generic TELECOMMUTE tag.
-    const date = job.datePosted
-      .replace(' ', 'T')
-      .replace(/ ([+-]\d\d)(\d\d)$/u, '$1:$2');
     result.push({
       externalId: id,
       title: job.title,
       company,
       url: 'https://web3.career' + path,
-      publishedAt: new Date(date).toISOString(),
+      publishedAt: job.datePosted,
       description: postingText(job.description),
       city,
       locationTypeText: /^remote\b/iu.test(city) ? 'remote' : undefined,

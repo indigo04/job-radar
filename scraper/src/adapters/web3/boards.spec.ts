@@ -76,6 +76,36 @@ it('matches Web3.career schema by company and title rather than row order', () =
     'Missing',
   );
 });
+it.each([
+  ['2026-12-15T10:00:00+00:00', '2026-12-15T10:00:00.000Z'],
+  ['2026-12-15T10:00:00.310Z', '2026-12-15T10:00:00.310Z'],
+  ['2027-01-01T00:30:00+02:00', '2026-12-31T22:30:00.000Z'],
+  ['2026-12-31 23:30:00 -0330', '2027-01-01T03:00:00.000Z'],
+])(
+  'normalizes %s alongside legacy dates without changing other postings',
+  (date, expected) => {
+    const posting = json('Solidity Developer');
+    const jobs = careerJobs(
+      html.replace(posting, posting.replace('2026-12-15 12:00:00 +0200', date)),
+    );
+    expect(jobs.map((job) => job.publishedAt)).toEqual([
+      expected,
+      '2026-12-15T10:00:00.000Z',
+    ]);
+  },
+);
+
+it.each([
+  '2027-01-01T12:00:00',
+  '2026-02-30T10:00:00+00:00',
+  '2026-02-30 12:00:00 +0200',
+  '2026-12-15T10:00:00+29:00',
+])('rejects invalid or unzoned publication dates such as %s', (date) => {
+  expect(() =>
+    careerJobs(html.replaceAll('2026-12-15 12:00:00 +0200', date)),
+  ).toThrow();
+});
+
 it('repairs malformed list markup while preserving technology names and required years', () => {
   const formatted = html.replaceAll(
     'Build smart contracts with Solidity.',

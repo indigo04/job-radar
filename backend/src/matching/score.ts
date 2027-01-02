@@ -275,7 +275,7 @@ export function scoreVacancy(job: Vacancy, profile: MatchingProfile) {
   return {
     matchScore: Math.round(best.score),
     matchDetails: {
-      version: 3,
+      version: scoringVersion,
       exclusionReason:
         location?.fit === 0
           ? 'location'
@@ -303,3 +303,6 @@ export function scoreVacancy(job: Vacancy, profile: MatchingProfile) {
     },
   };
 }
+
+/** Increment when existing stored assessments require an automatic policy upgrade. */
+export const scoringVersion = 4;

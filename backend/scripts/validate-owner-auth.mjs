@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { OAuth2Client } from 'google-auth-library';
 import {
+  createAcquisition,
   withIngestionFixture,
   fixtures,
   getSource,
@@ -134,6 +135,36 @@ await withIngestionFixture(async ({ baseUrl, prisma, persistence }) => {
     assert.equal((await request('/profile/history')).status, 401);
     assert.equal((await request('/profile/telegram')).status, 401);
     assert.equal((await request('/profile/telegram',{method:'PUT'})).status,401);
+    // Use registered request IDs so fixture cleanup removes only these runs.
+    assert.equal((await request('/sources/health')).status, 401);
+    const start = Date.now() - 60_000;
+    await prisma.scrapeRun.createMany({
+      data: Array.from({ length: 11 }, (_, i) => ({
+        requestId: createAcquisition('DOU').requestId,
+        sourceId: source.id,
+        leaseTokenHash: 'a'.repeat(64),
+        trigger: i === 10 ? 'GITHUB_ACTIONS' : 'LOCAL',
+        status: 'FAILED',
+        startedAt: new Date(start + i * 1000),
+        finishedAt: new Date(start + i * 1000 + 200),
+        errorMessage: i === 9 ? 'Lease expired before completion' : 'private diagnostic',
+        issues: [{ code: 'HTTP_FORBIDDEN', httpStatus: 403, message: 'private diagnostic' }],
+      })),
+    });
+    const health = await request('/sources/health', { headers });
+    assert.equal(health.status, 200);
+    assert.equal(health.headers.get('cache-control'), 'private, no-store');
+    const {sources,system} = await health.json();
+    assert.ok(system.databaseBytes > 0 && system.memoryBytes > 0);
+    assert.equal(sources.length, await prisma.source.count({ where: { isEnabled: true } }));
+    const runs = sources.find((s) => s.name === 'DOU').runs;
+    assert.equal(runs.length, 10);
+    assert.equal(runs[0].trigger, 'GITHUB_ACTIONS');
+    assert.equal(runs[0].code, 'HTTP_FORBIDDEN');
+    assert.equal(runs[0].httpStatus, 403);
+    assert.equal(runs[1].code, 'LEASE_EXPIRED');
+    assert.equal(runs[9].startedAt, new Date(start + 1000).toISOString());
+    assert.doesNotMatch(JSON.stringify(sources), /private diagnostic|leaseToken|requestId/);
     const snapshot = await request('/profile', { headers });
     assert.equal(snapshot.status, 200);
     assert.equal(snapshot.headers.get('cache-control'), 'private, no-store');
@@ -177,7 +208,22 @@ await withIngestionFixture(async ({ baseUrl, prisma, persistence }) => {
     assert.equal(list.items.length, 1);
     const detail = await request('/jobs/' + list.items[0].id, { headers });
     assert.equal(detail.status, 200);
-    assert.equal((await detail.json()).matchDetails.role, 'BACKEND');
+    const current = await detail.json();
+    assert.equal(current.matchDetails.role, 'BACKEND');
+    const posting = current.publications[0];
+    assert.equal(posting.opened, false);
+    const click = (origin, publishedAt) => request('/profile/opened', {
+      method:'PUT', headers: { ...headers,origin,'content-type':'application/json' },
+      body: JSON.stringify({jobId:posting.id,publishedAt}),
+    });
+    assert.equal((await request('/profile/opened',{method:'PUT'})).status,401);
+    assert.equal((await click('https://foreign.example',posting.publishedAt)).status,403);
+    assert.equal((await click(frontend,'invalid')).status,400);
+    assert.equal((await click(frontend,'2000-01-01T00:00:00Z')).status,404);
+    const clicks = await Promise.all([click(frontend, posting.publishedAt),click(frontend,posting.publishedAt)]);
+    assert.deepEqual(clicks.map(c=>c.status),[200,200]);
+    assert.equal(await prisma.openedPublication.count({where:{jobId:posting.id}}),1);
+    assert.equal((await (await request('/jobs',{headers})).json()).items[0].publications[0].opened,true);
     // Restore the archived content using the current revision and retain the displaced profile.
     const restore = await update(frontend, {
       version: result.version,
@@ -217,7 +263,9 @@ await withIngestionFixture(async ({ baseUrl, prisma, persistence }) => {
     const redirected = await loginForJob();
     assert.equal(redirected.headers.get('location'), frontend + '/jobs/' + id);
     headers.cookie = cookie(redirected, 'jr_session');
-    assert.equal((await request('/jobs/' + id, { headers })).status, 200);
+    const resumed = await request('/jobs/' + id, { headers });
+    assert.equal(resumed.status, 200);
+    assert.equal((await resumed.json()).publications[0].opened, true);
     assert.equal((await logout(frontend)).status, 303);
     console.log(
       'Owner sign-in, ID token verification, concurrent callbacks, profile editing, rescoring, vacancy access and logout passed.',

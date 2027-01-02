@@ -1,3 +1,5 @@
+import { OpenedController } from './jobs/opened.controller.js';
+import { SourceHealthController } from './sources/source-health.controller.js';
 import { TelegramController } from './notifications/telegram.controller.js';
 import { ProfileController } from './matching/profile.controller.js';
 import { Module } from '@nestjs/common';
@@ -30,6 +32,8 @@ import { InternalApiModule } from './internal-api/internal-api.module.js';
     OwnerAuthController,
     ProfileController,
     TelegramController,
+    SourceHealthController,
+    OpenedController,
   ],
 
   providers: [AppService, JobsReadGuard, OwnerAuthService],

@@ -175,7 +175,10 @@ export class JobPersistenceService {
         data: {
           ...changed.snapshot,
           ...(changed.events.length
-            ? { events: { create: changed.events } }
+            ? {
+                events: { create: changed.events },
+                openedBy: { deleteMany: {} },
+              }
             : {}),
           ...(changed.reopen
             ? { isActive: true, statusCheckedAt: null, statusCheckResult: null }

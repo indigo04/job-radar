@@ -49,6 +49,10 @@ describe('OpenAPI delivery', () => {
     expect(response.text).not.toContain('test-secret-marker');
     const { paths, components, openapi } = response.body;
     expect(openapi).toBe('3.0.3');
+    expect(paths['/api/v1/sources/health'].get.security).toEqual([
+      { OwnerSession: [] },
+      { SecureOwnerSession: [] },
+    ]);
     expect(paths['/api/v1/jobs'].get.security).toEqual([
       { OwnerSession: [] },
       { SecureOwnerSession: [] },
@@ -74,6 +78,7 @@ describe('OpenAPI delivery', () => {
           schema: {
             type: 'string',
             enum: ['score', 'newest'],
+            default: 'newest',
           },
         }),
       ]),

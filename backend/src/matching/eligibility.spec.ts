@@ -281,3 +281,47 @@ it.each([
     ).toBe(reason);
   },
 );
+
+it('excludes Siebel specialization despite preferred web tools at the experience boundary', () => {
+  const annual = {
+    ...profile,
+    tracks: profile.tracks.map((track) => ({ ...track, experienceMonths: 12 })),
+  };
+  const job = {
+    title: 'Siebel CRM Developer',
+    experienceYears: 2,
+    description:
+      'Досвід комерційної розробки з Oracle Siebel CRM від 2-3 років. Бажані вимоги: JavaScript, CSS.',
+  };
+  const tags = [
+    { skill: 'JavaScript', priority: 'preferred' },
+    { skill: 'REST', priority: 'required' },
+  ];
+  expect(exclusionReason({ ...job, description: '' }, annual, tags, [])).toBe(
+    'stack',
+  );
+  expect(
+    exclusionReason({ ...job, title: 'CRM Developer' }, annual, tags, []),
+  ).toBe('stack');
+  expect(
+    exclusionReason(
+      job,
+      { ...annual, sharedSkills: ['Oracle Siebel CRM'] },
+      tags,
+      [],
+    ),
+  ).toBeNull();
+  expect(
+    exclusionReason(
+      {
+        ...job,
+        title: 'React Developer (Siebel integration)',
+        description:
+          'Build a CRM integration. Commercial experience with Siebel is a bonus.',
+      },
+      annual,
+      tags,
+      [],
+    ),
+  ).toBeNull();
+});

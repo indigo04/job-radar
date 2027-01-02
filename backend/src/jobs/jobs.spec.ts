@@ -77,8 +77,9 @@ describe('vacancy reads', () => {
       matchDetails: { path: ['exclusionReason'] },
     });
   });
-  it('groups before pagination, prioritizes score and uses the latest discovery for newest', async () => {
+  it('groups before pagination, defaults to latest activity and supports explicit score order', async () => {
     for (const [sort, id] of [
+      [undefined, 'c'],
       ['score', 'd'],
       ['newest', 'c'],
     ]) {
@@ -92,7 +93,7 @@ describe('vacancy reads', () => {
         items: [{ id }],
       });
       expect(db.job.findMany.mock.lastCall![0].where.id.in).toEqual([id]);
-      if (sort === 'newest') {
+      if (sort !== 'score') {
         expect(result.items[0].activityAt).toEqual(day(5));
         expect(result.items[0].publications.map((item) => item.name)).toEqual([
           'DOU',
@@ -102,11 +103,11 @@ describe('vacancy reads', () => {
       } else expect(result.items[0].activityAt).toBeNull();
     }
     index();
-    db.job.findMany.mockResolvedValueOnce([third]);
+    db.job.findMany.mockResolvedValueOnce([separate]);
     expect(await controller.list({ pageSize: '1', page: '2' })).toMatchObject({
       total: 2,
       hasNext: false,
-      items: [{ id: 'c' }],
+      items: [{ id: 'd' }],
     });
   });
   it('filters each posting before selecting a representative and keeps related links', async () => {
@@ -163,14 +164,9 @@ describe('vacancy reads', () => {
       first,
     ];
     db.job.findMany.mockResolvedValueOnce(rows).mockResolvedValueOnce(rows);
-    expect((await controller.list({})).items.map((i) => i.id)).toEqual([
-      'a',
-      'u',
-      'f',
-      'v',
-      'w',
-      'x',
-    ]);
+    expect(
+      (await controller.list({ sort: 'score' })).items.map((i) => i.id),
+    ).toEqual(['a', 'u', 'f', 'v', 'w', 'x']);
   });
   it('accepts small formatting and wording changes but rejects unrelated long descriptions', async () => {
     const text = Array.from({ length: 75 }, (_, i) => 'word' + i).join(' ');

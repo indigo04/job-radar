@@ -29,6 +29,7 @@ describe('independent Neon watchdog timer', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', send);
     vi.stubEnv('JOBRADAR_PUBLIC_API_URL', api);
+    vi.stubEnv('JOBRADAR_PUBLIC_WEB_URL', undefined);
     vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
@@ -82,6 +83,8 @@ describe('independent Neon watchdog timer', () => {
       expect(console.log).toHaveBeenCalledExactlyOnceWith(
         'JobRadar watchdog API HTTP',
         http,
+        http === 200 ? 'pass' : 'fail',
+        expect.any(Number),
       );
     },
   );
@@ -92,5 +95,35 @@ describe('independent Neon watchdog timer', () => {
       'JobRadar watchdog API unreachable',
     );
     expect(send).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    [401, 'Sign in with Google', 204],
+    [200, 'Sign in with Google', 502],
+    [401, 'unrelated page', 502],
+  ] as const)(
+    'checks the owner guard and dashboard %#',
+    async (guard, html, status) => {
+      const web = 'https://test-app.vercel.app';
+      vi.stubEnv('JOBRADAR_PUBLIC_WEB_URL', web);
+      send
+        .mockResolvedValueOnce(new Response('ok'))
+        .mockResolvedValueOnce(new Response(null, { status: guard }))
+        .mockResolvedValueOnce(new Response(html));
+      expect((await watchdog.fetch(tick())).status).toBe(status);
+      expect(send.mock.calls.map(([url]) => url)).toEqual([
+        api,
+        api + '/auth/me',
+        web + '/account',
+      ]);
+      expect(JSON.stringify(vi.mocked(console.log).mock.calls)).not.toContain(
+        html,
+      );
+    },
+  );
+  it('rejects a dashboard path override before calling any service', async () => {
+    vi.stubEnv('JOBRADAR_PUBLIC_WEB_URL', 'https://test.vercel.app/redirect');
+    expect((await watchdog.fetch(tick())).status).toBe(503);
+    expect(send).not.toHaveBeenCalled();
   });
 });

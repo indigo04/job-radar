@@ -56,6 +56,7 @@ await withIngestionFixture(
       data: {
         title: 'Vacancy 50%_ match',
         matchScore: 91,
+        publishedAt: new Date('2026-01-01T00:00:00Z'),
         matchDetails: first.matchDetails,
       },
     });
@@ -64,6 +65,7 @@ await withIngestionFixture(
       data: {
         title: 'Vacancy 500X match',
         matchScore: null,
+        publishedAt: new Date('2026-01-02T00:00:00Z'),
         matchDetails: { version: 2 },
       },
     });
@@ -92,11 +94,13 @@ await withIngestionFixture(
     assert.equal(page.total, 2);
     assert.ok(Array.isArray(page.items[0].skills));
     assert.equal(page.hasNext, true);
-    assert.equal(page.items[0].id, first.id);
+    assert.equal(page.items[0].id, next.id);
+    const best = await (await get('/jobs?pageSize=1&sort=score')).json();
+    assert.equal(best.items[0].id, first.id);
     assert.ok(!('description' in page.items[0]));
     const last = await (await get('/jobs?pageSize=1&page=2')).json();
     assert.equal(last.hasNext, false);
-    assert.equal(last.items[0].id, next.id);
+    assert.equal(last.items[0].id, first.id);
     const search = await (await get('/jobs?q=50%25_&source=DOU')).json();
     assert.equal(search.total, 1);
     assert.deepEqual(

@@ -39,7 +39,7 @@
     "validate:ingestion-http": "node --env-file=.env scripts/validate-ingestion-http.mjs",
     "validate:openapi": "node scripts/validate-openapi.mjs",
     "check:production": "node --input-type=module -e \"import {checkProduction} from './dist/deployment/production.js'; checkProduction(process.env)\"",
-    "migrate:hosted": "npm run check:production && DATABASE_URL=\"$DATABASE_URL_UNPOOLED\" prisma migrate deploy --config prisma7.config.ts && node dist/prisma/seed.js"
+    "migrate:hosted": "npm run check:production && DATABASE_URL=\"$DATABASE_URL_UNPOOLED\" prisma migrate deploy --config prisma7.config.ts && node dist/prisma/seed.js && node dist/matching/rescore.js --if-stale"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",

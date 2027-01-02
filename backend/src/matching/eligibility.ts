@@ -4,7 +4,9 @@ import { canonical } from './profile-skills.js';
 
 // Frameworks in the same language family are learnable gaps. Infrastructure,
 // version control and an industry's name are not evidence of language experience.
+const siebel = /\bsiebel\b/iu;
 const families = [
+  siebel,
   /\b(?:javascript|typescript|js|ts|node|nest|next\.js|react|vue|angular|express|svelte|nuxt|electron|reactjs|nextjs|nodejs|nestjs|expressjs|vuejs)\b/iu,
   /\b(?:python|django|fastapi|flask)\b/iu,
   /\b(?:php|laravel|symfony)\b/iu,
@@ -86,6 +88,18 @@ export function exclusionReason(
       clauses.some(
         (line) =>
           nativeExperience.test(line) && !alternativeOrOptional.test(line),
+      )
+    )
+      return 'stack';
+    // Siebel Open UI can mention JavaScript and CSS as bonuses for a CRM developer.
+    // Commercial platform experience remains mandatory even under a generic title.
+    if (
+      !familiar.includes(siebel) &&
+      clauses.some(
+        (line) =>
+          /(?:досвід комерційної розробки (?:з|на)|комерційний досвід (?:роботи )?з|commercial experience (?:with|in))\s+(?:oracle\s+)?siebel\b/iu.test(
+            line,
+          ) && !alternativeOrOptional.test(line),
       )
     )
       return 'stack';

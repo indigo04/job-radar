@@ -123,6 +123,7 @@ model User {
   avatarUrl String?
   role      Role    @default(USER)
   sessions  OwnerSession[]
+  openedPublications OpenedPublication[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -219,6 +220,7 @@ model Job {
 
   notifications Notification[]
   events PublicationEvent[]
+  openedBy OpenedPublication[]
 
   @@unique([sourceId, externalId])
   @@index([category])
@@ -375,4 +377,17 @@ model OwnerProfile {
   updatedAt DateTime @updatedAt
 
   @@map("owner_profiles")
+}
+
+
+/// Owner clicked the original link for this publication. A renewal clears the marker.
+model OpenedPublication {
+  userId String
+  jobId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@id([userId, jobId])
+  @@index([jobId])
+  @@map("opened_publications")
 }

@@ -33,3 +33,25 @@ it('closes the application context and propagates a failed rescore', async () =>
   await expect(import('./rescore.js')).rejects.toThrow('connection lost');
   expect(close).toHaveBeenCalledOnce();
 });
+
+it.each([true, false])(
+  'only rescans persisted rows when stale=%s during deploy',
+  async (stale) => {
+    const query = vi.fn().mockResolvedValue([{ stale }]);
+    create.mockResolvedValue({
+      get: () => ({ $queryRaw: query, rescore }),
+      close,
+    });
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    rescore.mockResolvedValue({ examined: 2, updated: 1 });
+    process.argv.push('--if-stale');
+    try {
+      await import('./rescore.js');
+      expect(query).toHaveBeenCalledOnce();
+      expect(rescore).toHaveBeenCalledTimes(Number(stale));
+      expect(close).toHaveBeenCalledOnce();
+    } finally {
+      process.argv.pop();
+    }
+  },
+);

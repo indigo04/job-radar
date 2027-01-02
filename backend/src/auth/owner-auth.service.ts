@@ -214,7 +214,7 @@ export class OwnerAuthService {
         expiresAt: { gt: new Date() },
         user: { googleId: settings.owner },
       },
-      select: { user: { select: { email: true, name: true } } },
+      select: { user: { select: { id: true, email: true, name: true } } },
     });
     if (!session?.user)
       throw new UnauthorizedException('Expired or invalid owner session');

@@ -22,6 +22,7 @@ export function createApiDocument(app: INestApplication) {
     .addTag('Service', 'Public API smoke check')
     .addTag('Authentication', 'Google sign-in and browser sessions')
     .addTag('Vacancies', 'Owner session or separate read key')
+    .addTag('Source health', 'Owner-only collection history')
     .addTag('Matching profile', 'Owner-only profile editing')
     .addTag(
       'Scraper',

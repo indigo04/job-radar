@@ -153,13 +153,26 @@ From `backend/`, run `npx --no-install prisma generate --config prisma7.config.t
 
 Google access and refresh tokens are discarded. PostgreSQL stores digests of opaque session identifiers. Run `npm run validate:owner-auth` after `npm run build` and `npm run validate:lease-acquisition` to test the flow using a local signing key and the isolated PostgreSQL fixture. The validator exercises concurrent callbacks, invalid claims, access to both vacancy routes and session revocation.
 
+## Opening a source link
+
+Each authenticated owner sees an `opened` flag on each item in `publications`. Vacancy read keys omit this field. The marker uses the composite key of user and posting. It leaves scores and profile versions unchanged. Reopening and a publication date advance of at least 24 hours clear the marker during ingestion. Simple edits preserve it.
+
+The hosted pre-deploy command now runs `node dist/matching/rescore.js --if-stale` after migration and seeding. It checks the stored scoring version and uses the persisted profile to upgrade old assessments. The command starts only matching and Prisma. Notification workers stay off. Version 4 treats Oracle Siebel as a primary platform. JavaScript and CSS bonuses cannot satisfy a Siebel developer role. Explicit integration work with a familiar stack can still qualify.
+
+## Source health
+
+`GET /api/v1/sources/health` requires an owner session and returns a private, uncached snapshot. Each enabled source has a nullable UTC `lastSuccessAt` and up to ten stored runs, newest first. An empty `sources` array means no sources are enabled. The `system` object includes UTC measurement and latest committed automatic result times, process RSS and database size in bytes, uptime in seconds and database probe latency in milliseconds. The query limits history per source before returning results. Only the first classified issue code and optional numeric HTTP status are exposed. Provider text, request IDs, lease data and notification destinations stay private.
+
+A GitHub Actions check that skips a fresh board creates no lease. The standalone Web3.career diagnostic also creates no history. Neither counts as a successful production collection. Run `npm run validate:owner-auth` after preparing the isolated lease database to verify access, ordering, limits and redaction.
+
 ## Owner profile API
 
-The dashboard uses a Google owner session for both routes. A vacancy read key cannot authorize profile access. Responses use `Cache-Control: private, no-store`.
+The dashboard uses a Google owner session for these routes. A vacancy read key cannot authorize profile access. Responses use `Cache-Control: private, no-store`.
 
 | Route | Contract |
 | --- | --- |
 | `GET /api/v1/profile` | Returns the validated `profile` plus its opaque 64-character `version`. Returns 404 when matching is disabled. |
+| `PUT /api/v1/profile/opened` | Send `jobId` and the original `publishedAt` (UTC or null) with a trusted Origin. The current active posting alone is marked. Concurrent clicks are idempotent. Hidden, stale or closed postings return 404. |
 | `GET /api/v1/profile/history` | Up to 20 prior profiles, newest first, with the UTC time each was replaced. |
 | `GET /api/v1/profile/telegram` | Up to 20 recent delivery summaries for the configured private chat. |
 | `PUT /api/v1/profile/telegram` | Send the failed delivery's `id`, `updatedAt` and `confirmedMissing: true` with a trusted Origin. A disabled channel, stale receipt or previous retry returns 409. |
@@ -186,7 +199,7 @@ Browser requests use the owner session cookie. Server clients can send `Authoriz
 | `GET /api/v1/jobs` | Active or archived vacancies in `items` with alphabetically ordered skill names in `skills` objects, filtered `total`, `page`, `pageSize` and `hasNext`. The count and items use the same database snapshot. |
 | `GET /api/v1/jobs/:id` | An active or confirmed closed posting with its original URL, full description, skills, experience, English requirement and stored match details. |
 
-Search with `q` (literal case-insensitive text in title, company, description or skill). Filter by `source`, `category`, `seniority`, `workFormat` (stored enum names) or `minScore` (0–100). Choose `view=active` (default) or `view=archive`. Active results default to `sort=score`. Archive results default to `sort=newest` by the latest matching closure confirmation. Both views accept either order. Missing scores sort last. Recency uses group activity or, for a single posting, its publication date with first observation as fallback. Ties use first observation date and ID. Page numbering starts at 1 and page size defaults to 25, with a maximum of 100. Invalid queries or malformed IDs return 400. Missing IDs, inactive records without a confirmed closure and excluded vacancies return 404. Unscored active vacancies appear unless a minimum score is specified. After preparing the isolated test database, use `npm run validate:jobs-api` to verify the HTTP contract against PostgreSQL.
+Search with `q` (literal case-insensitive text in title, company, description or skill). Filter by `source`, `category`, `seniority`, `workFormat` (stored enum names) or `minScore` (0–100). Choose `view=active` (default) or `view=archive`. Active results default to `sort=newest` by publication or group activity. Archive results default to `sort=newest` by the latest matching closure confirmation. Both views accept either order. Use `sort=score` to rank by match with missing scores last. Recency uses group activity or, for a single posting, its publication date with first observation as fallback. Ties use first observation date and ID. Page numbering starts at 1 and page size defaults to 25, with a maximum of 100. Invalid queries or malformed IDs return 400. Missing IDs, inactive records without a confirmed closure and excluded vacancies return 404. Unscored active vacancies appear unless a minimum score is specified. After preparing the isolated test database, use `npm run validate:jobs-api` to verify the HTTP contract against PostgreSQL.
 
 ### Multiple application links
 

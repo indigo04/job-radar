@@ -6,7 +6,7 @@ import { INGESTION_LIMITS as LIMITS } from './ingestion.limits.js';
 
 import { ingestionJobSchema } from './ingestion-job.schema.js';
 
-const issueCodeSchema = z.enum([
+export const issueCodeSchema = z.enum([
   'HTTP_FORBIDDEN',
   'HTTP_RATE_LIMITED',
   'HTTP_ERROR',

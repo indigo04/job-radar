@@ -1,3 +1,5 @@
+import { openedInput } from '../jobs/opened.js';
+import { sourceHealthSchema } from '../sources/source-health.schema.js';
 import { applyDecorators } from '@nestjs/common';
 import {
   ApiHeader,
@@ -17,6 +19,9 @@ import { profileUpdateSchema } from '../matching/profile.js';
 import { body, failure, ok, ownerSession, schema } from './common.js';
 
 export const ownerSchemas = {
+  SourceHealth: schema(sourceHealthSchema),
+  OpenedInput: schema(openedInput),
+  OpenedResult: schema(z.strictObject({ opened: z.literal(true) })),
   Owner: schema(
     z.strictObject({ name: z.string().nullable(), email: z.email() }),
   ),
@@ -183,4 +188,31 @@ export const saveProfile = applyDecorators(
     409,
     'The profile is read-only, already being saved or has changed since the last read.',
   ),
+);
+
+export const readSourceHealth = applyDecorators(
+  ApiTags('Source health'),
+  ApiOperation({
+    summary: 'Read enabled sources and their ten most recent attempts',
+  }),
+  ownerSession,
+  ok(
+    'SourceHealth',
+    'Last full success, newest runs and first classified error per attempt. Skipped checks without a lease are absent.',
+  ),
+);
+
+export const markOpened = applyDecorators(
+  ApiTags('Vacancies'),
+  ownerSession,
+  origin,
+  invalidOrigin,
+  ApiOperation({ summary: 'Mark an original publication link as opened' }),
+  body(
+    'OpenedInput',
+    'Send the posting ID and publication date from its original link.',
+  ),
+  ok('OpenedResult', 'First and subsequent clicks have the same response.'),
+  failure(400, 'Malformed publication identifier or timestamp.'),
+  failure(404, 'Missing, hidden, closed or renewed publication.'),
 );

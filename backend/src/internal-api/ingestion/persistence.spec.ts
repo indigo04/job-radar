@@ -107,6 +107,9 @@ describe('Job and skill persistence', () => {
         now,
       );
       expect(result.jobsUpdated).toBe(1);
+      expect(records.update.mock.calls[0][0].data.openedBy).toEqual(
+        renewed ? { deleteMany: {} } : undefined,
+      );
       expect(enqueue).toHaveBeenCalledWith(
         tx,
         source,

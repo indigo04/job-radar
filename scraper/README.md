@@ -6,6 +6,10 @@ The standalone NestJS CLI collects vacancies from Djinni, DOU, Robota.ua, Jobico
 
 Follow the [deployment guide](../deploy/README.md) and use the [hosted environment template](../deploy/scraper.env.example). From this directory, build with `npm run build` and run `node --env-file=.env.production dist/main.js plan` before switching to `once` or enabling the automatic runners. Use the backend's HTTPS Railway public address and shared ingestion key. Keep the database, Google, Observe and notification credentials on the backend. The longer API timeouts allow for a sleeping instance.
 
+## Availability checks
+
+The [Neon watchdog](../deploy/README.md#external-timer) runs independently of collection. Set `JOBRADAR_PUBLIC_API_URL` for the Railway root and `JOBRADAR_PUBLIC_WEB_URL` for the Vercel origin to monitor the API, owner guard and sign-in screen together. With only the API URL, the function retains its original wake-only behavior. Build with `npm run build:watchdog`. The scheduled handler uses no scraper or Google credentials.
+
 ## Additional sources
 
 Run `npm run diagnostics:live -- jobico careers web3_career find_web3` from this directory to preview the newest public listings. Replay saved candidates with `npm run diagnostics:offline -- diagnostics/<timestamp> jobico careers web3_career find_web3`. Review each summary and failures file. Live candidate counts exclude roles rejected before normalization. Offline replay still processes every record in the historical fixtures.

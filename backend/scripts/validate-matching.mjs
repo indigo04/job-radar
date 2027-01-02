@@ -1,5 +1,6 @@
 // Check ingestion, rescoring after a criteria change, and idempotency on all baseline jobs.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -36,6 +37,14 @@ await withIngestionFixture(async ({ prisma, matching, persistence }) => {
   assert.deepEqual(restored.matchDetails, row.matchDetails);
   assert.equal(restored.matchScore, row.matchScore);
   assert.deepEqual(restored.lastSeenAt, row.lastSeenAt);
+  // Run the exact deployment entry point against the guarded, isolated fixture.
+  assert.equal(new URL(process.env.DATABASE_URL).pathname, '/jobradar_lease_test');
+  const upgrade = () => execFileSync(process.execPath,
+    ['dist/matching/rescore.js', '--if-stale'], {encoding:'utf8'});
+  assert.doesNotMatch(upgrade(), /examined/);
+  await prisma.job.update({where:{id:row.id},data:{ matchDetails:{version:0} }});
+  assert.match(upgrade(), /examined: 575, updated: 1/);
+  assert.equal(await prisma.notification.count(), 0);
   const directory = await mkdtemp(join(tmpdir(), 'jobradar-matching-'));
   try {
     const path = join(directory, 'profile.json');

@@ -77,8 +77,9 @@ export class OwnerAuthController {
   @Get('me')
   @identity
   @Header('Cache-Control', 'private, no-store')
-  me(@Headers('cookie') header: string | undefined) {
-    return this.auth.owner(header);
+  async me(@Headers('cookie') header: string | undefined) {
+    const { email, name } = await this.auth.owner(header);
+    return { email, name };
   }
 
   /** Revoke the session before returning the browser to the configured frontend. */

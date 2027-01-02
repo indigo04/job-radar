@@ -1,3 +1,4 @@
+import { withOpened } from './opened.js';
 import { publicationHistory } from './publication-history.js';
 import {
   publicationGroups,
@@ -19,6 +20,7 @@ import {
   Param,
   ParseUUIDPipe,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -35,6 +37,8 @@ import {
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
+type Viewer = Pick<Request, 'headers'> & { ownerId?: string };
+
 /** Authorize server-side vacancy reads independently of ingestion writes. */
 @Injectable()
 export class JobsReadGuard extends ConfiguredKeyGuard {
@@ -48,10 +52,10 @@ export class JobsReadGuard extends ConfiguredKeyGuard {
 
   /** Server callers supply a bearer key. Browser callers present the owner's session cookie. */
   override async canActivate(context: ExecutionContext) {
-    const request = context.switchToHttp().getRequest<Request>();
+    const request = context.switchToHttp().getRequest<Viewer>();
     if (request.headers.authorization !== undefined)
       return super.canActivate(context);
-    await this.auth.owner(request.headers.cookie);
+    request.ownerId = (await this.auth.owner(request.headers.cookie)).id;
     return true;
   }
   protected readonly setting = 'JOBS_READ_API_KEY';
@@ -75,7 +79,7 @@ const querySchema = z.strictObject({
   workFormat: z.enum(WorkFormat).optional(),
   minScore: integer(0, 100).optional(),
   view: z.enum(['active', 'archive']).default('active'),
-  sort: z.enum(['score', 'newest']).optional(),
+  sort: z.enum(['score', 'newest']).default('newest'),
   page: integer(1, 100000).default(1),
   pageSize: integer(1, 100).default(25),
 });
@@ -111,7 +115,7 @@ export class JobsController {
   @Get()
   @listVacancies(querySchema)
   @Header('Cache-Control', 'private, no-store')
-  async list(@Query() input: unknown) {
+  async list(@Query() input: unknown, @Req() viewer?: Viewer) {
     const parsed = querySchema.safeParse(input);
     if (!parsed.success)
       throw new BadRequestException('Invalid vacancy list query');
@@ -125,7 +129,7 @@ export class JobsController {
       page,
       pageSize,
       view,
-      sort = view === 'archive' ? 'newest' : 'score',
+      sort,
     } = parsed.data;
     const archive = view === 'archive';
     const scope = archive ? archived : visible;
@@ -171,6 +175,12 @@ export class JobsController {
           where: { id: { in: selected.map((item) => item.row.id) } },
           select: summary,
         });
+        const postings = await withOpened(
+          tx,
+          viewer?.ownerId,
+          selected.flatMap((s) => s.publications),
+        );
+        const byId = new Map(postings.map((p) => [p.id, p]));
         const details = new Map(rows.map((row) => [row.id, row]));
         return {
           total: sorted.length,
@@ -179,7 +189,7 @@ export class JobsController {
               closedAt,
               ...details.get(row.id)!,
               activityAt,
-              publications,
+              publications: publications.map((p) => byId.get(p.id)!),
             }),
           ),
           page,
@@ -195,7 +205,10 @@ export class JobsController {
   @Get(':id')
   @vacancy
   @Header('Cache-Control', 'private, no-store')
-  async detail(@Param('id', new ParseUUIDPipe()) id: string) {
+  async detail(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Req() viewer?: Viewer,
+  ) {
     return this.db.$transaction(
       async (tx) => {
         const row = await tx.job.findFirst({
@@ -229,7 +242,11 @@ export class JobsController {
           ...data,
           activityAt,
           closedAt: isActive ? null : statusCheckedAt,
-          publications: publications.filter((posting) => open.has(posting.id)),
+          publications: await withOpened(
+            tx,
+            viewer?.ownerId,
+            publications.filter((posting) => open.has(posting.id)),
+          ),
           history: await publicationHistory(tx, members),
         };
       },

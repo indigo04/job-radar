@@ -97,6 +97,12 @@ const summary = z.strictObject({
         id: z.uuid(),
         name: z.enum(JobSource),
         url: z.url(),
+        opened: z
+          .boolean()
+          .optional()
+          .describe(
+            'Owner session only. Records a source click, never an application.',
+          ),
         publishedAt: time.nullable(),
         firstSeenAt: time,
       }),
@@ -167,7 +173,7 @@ export function listVacancies(query: z.ZodObject) {
     ApiOperation({
       summary: 'Search active or archived vacancies',
       description:
-        'Defaults to active listings by score. Use view=archive for confirmed closures, newest closure first by default. Excludes explicit occupation, primary stack and experience mismatches before pagination. Case-insensitive literal search over title, company, description and skills. Filters combine with AND. One publication must satisfy all filters. Related publications share one item before pagination, with the newest matching posting as representative. Score ties use latest activity, first observation and ID. Unscored jobs are included unless minScore is supplied.',
+        'Defaults to newest active listings. Use sort=score for best match. Use view=archive for confirmed closures, newest closure first by default. Excludes explicit occupation, primary stack and experience mismatches before pagination. Case-insensitive literal search over title, company, description and skills. Filters combine with AND. One publication must satisfy all filters. Related publications share one item before pagination, with the newest matching posting as representative. Score ties use latest activity, first observation and ID. Unscored jobs are included unless minScore is supplied.',
     }),
     ...Object.entries(fields).map(([name, field]) =>
       ApiQuery({ name, required: false, schema: field }),

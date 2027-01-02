@@ -9,6 +9,7 @@ export type Assessment = {
 
 /** A provider can republish the same role under a second ID and application URL. */
 export type Publication = {
+  opened?: boolean;
   id: string;
   name: string;
   url: string;

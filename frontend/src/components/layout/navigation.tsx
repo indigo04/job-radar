@@ -1,12 +1,13 @@
 import Link from "next/link";
 import {
+  Activity,
   Archive,
   BriefcaseBusiness,
   ChevronLeft,
   SlidersHorizontal,
 } from "lucide-react";
 export type Section =
-  "vacancies" | "profile" | "archive" | "detail" | "archiveDetail";
+  "vacancies" | "profile" | "sources" | "archive" | "detail" | "archiveDetail";
 const nav =
   "flex items-center gap-2 border-b-2 border-transparent text-muted hover:text-ink aria-[current=page]:border-accent aria-[current=page]:text-ink aria-[current=page]:[&>svg]:text-accent";
 
@@ -23,7 +24,7 @@ export function Navigation({ section }: { section: Section }) {
   ) : (
     <nav
       aria-label="Workspace"
-      className="ml-auto flex h-full gap-2 text-[.8rem] phone:gap-4 tablet:ml-6 tablet:gap-8 tablet:text-sm max-tablet:[&_svg]:hidden"
+      className="ml-auto flex h-full gap-2 text-xs phone:text-[.8rem] min-[30rem]:gap-4 tablet:ml-4 tablet:text-sm split:gap-8 max-split:[&_svg]:hidden"
     >
       <Link
         className={nav}
@@ -42,6 +43,15 @@ export function Navigation({ section }: { section: Section }) {
       >
         <Archive />
         Archive
+      </Link>
+      <Link
+        className={nav}
+        aria-current={section === "sources" ? "page" : undefined}
+        href="/account/sources"
+        prefetch={false}
+      >
+        <Activity />
+        Sources
       </Link>
       <Link
         className={nav}

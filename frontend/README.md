@@ -9,8 +9,17 @@ On the dashboard, **Jobico**, **Company careers**, **Web3.career**, **FindWeb3**
 | `/` | Static Google sign-in entry. |
 | `/account` | Server-rendered identity, filters, cards and pagination. The preview streams independently. A small client form handles the mobile tray, selects and search clearing. |
 | `/account?view=archive` | Confirmed closures with the same filters, pagination and private preview. |
+| `/account/sources` | The server reads the enabled boards and their latest attempts from the owner API. Expand **Earlier runs** with native disclosure controls. **Refresh** requests a new snapshot without background polling. |
 | `/account/profile` | The server reads the saved profile. The separate editor chunk handles draft skills, proficiency changes and a version-checked save. |
 | `/jobs/[id]` | The server validates the ID and renders the private vacancy directly, without a list request. |
+
+### Source health
+
+**Sources** shows the latest attempt and the last full success independently. The timeline runs from oldest to newest, with up to ten recorded attempts per board. Open **Earlier runs** to read the status, runner, Kyiv start time, counts and first error code. A check skipped before acquiring a lease leaves no run. The page uses the account error boundary, its own loading skeleton and a separate missing-route screen. No browser API rewrite or client polling is needed.
+
+The private snapshot includes backend process memory, uptime, database size and query latency. Automatic scraper activity turns red after 60 minutes without a committed result. A reported failure still proves that a runner is active.
+
+**Low volume** compares the latest three scheduled results with the previous five in the ten-run snapshot. All eight must be successful, the baseline median must be at least four and each of the three counts must be at most a quarter of that median. Manual and running checks are ignored. Robota.ua and Web3.career cache detail requests and are excluded from this comparison. A warning calls for inspection of the source. It does not change the stored run status or send a Telegram alert.
 
 ## Vercel
 
@@ -37,11 +46,13 @@ The [local stack](../README.md#run-in-docker) sets `JOBRADAR_STANDALONE=true` du
 
 ## Review vacancies
 
-**Vacancies** loads up to 12 active jobs per page after the backend filters out explicit occupation, primary stack and experience mismatches, ranked by score by default. Choose **Newest first** to sort by publication or group activity. Enter text and submit to search titles, companies, descriptions and skills. Combine role, level, work format, source and score filters. Changes restart pagination at page one. The URL stores the applied query, page and selected job. Refreshing or navigating back restores that view while the job remains on the page. **Reset** clears the search, filters and sorting. An empty result has a **Clear filters** action.
+**Vacancies** loads up to 12 active jobs per page after the backend filters out explicit occupation, primary stack and experience mismatches, with **Newest first** selected by default. Choose **Best match** to rank by score. Enter text and submit to search titles, companies, descriptions and skills. Combine role, level, work format, source and score filters. Changes restart pagination at page one. The URL stores the applied query, page and selected job. Refreshing or navigating back restores that view while the job remains on the page. **Reset** clears the search, filters and sorting. An empty result has a **Clear filters** action.
 
 Open a filter, sort menu or proficiency field with a click, tap or Enter. The check mark identifies the current selection. Navigate with the arrow keys and confirm with Enter. Escape or clicking outside dismisses the menu without changing the selection. Choose the first item to restore the default. Dashboard selections apply immediately. Profile changes stay in the draft until you save.
 
 **Archive** shows the most recently confirmed closures first. When your session expires, signing in from this view reopens the archive with default filters. The OAuth request omits search text and selected filters. Choose **Best match** to sort by score. Search, pagination, preview navigation and **Reset** keep the archive selected. An archived posting shows its reason and check date. **Publication history** lists related IDs, observed closures, reopenings and renewed publication dates. Follow a related listing to see its stored details. A posting that returns to its feed leaves Archive. Its history stays available.
+
+The source link keeps native new-tab navigation. A small client component sends the posting ID and date to `PUT /profile/opened` on a primary or middle click. Successful writes refresh the server-rendered card and link markers. A failed write shows an inline warning and leaves the external link usable. Opening a context menu or viewing the preview does not mark a posting.
 
 Choose a card to read its details. The expand icon **Open vacancy page** opens `/jobs/<uuid>` in the same tab. Use the browser’s Back button to restore the search and selection. Bookmark this address or open it from a new email or Telegram alert. After Google sign-in, the backend redirects to the requested vacancy. An invalid link or a vacancy outside the current selection criteria offers a route back to the dashboard. **All vacancies** in the compact preview restores the current list. Dates use Kyiv time and fall back to the first observation when publication time is unknown. Salary bounds retain the source currency. **Original listing** opens a single active posting in a new tab. A grouped card displays the source names and a count for repeated sites. **Updated** marks the newest publication or discovery. Open **Where to apply** in the preview or full view to choose a separate dated link for each posting. Selecting a source keeps links to the other boards available.
 

@@ -17,6 +17,7 @@ describe("same-origin browser API", () => {
         "profile",
         "profile/history",
         "profile/telegram",
+        "profile/opened",
       ].map((path) => ({
         source: "/api/v1/" + path,
         destination: env.JOBRADAR_INTERNAL_API_URL + "/" + path,

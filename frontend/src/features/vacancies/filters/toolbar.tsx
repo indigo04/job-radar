@@ -22,17 +22,10 @@ export function Toolbar({ query }: { query: URLSearchParams }) {
           label="Sort by"
           key={query.get("sort")}
           initial={query.get("sort") ?? ""}
-          options={
-            archived
-              ? [
-                  { value: null, label: "Last closed" },
-                  { value: "score", label: "Best match" },
-                ]
-              : [
-                  { value: null, label: "Best match" },
-                  { value: "newest", label: "Newest first" },
-                ]
-          }
+          options={[
+            { value: null, label: archived ? "Last closed" : "Newest first" },
+            { value: "score", label: "Best match" },
+          ]}
         />
       </div>
     </div>

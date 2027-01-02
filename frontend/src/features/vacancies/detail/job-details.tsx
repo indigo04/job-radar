@@ -1,3 +1,5 @@
+import { SourceLink } from "./source-link";
+import { apiUrl } from "../../../lib/api-url";
 import Link from "next/link";
 import { Maximize2, ArrowUpRight } from "lucide-react";
 import { primary, iconButton } from "../../../components/styles";
@@ -60,14 +62,16 @@ export function JobDetails({
             </Link>
           )}
           {!job.closedAt && !multiple && (
-            <a
+            <SourceLink
+              endpoint={apiUrl("/profile/opened")}
               className={primary + " grow"}
-              href={job.url}
-              target="_blank"
-              rel="noopener noreferrer"
+              url={job.url}
+              id={job.id}
+              publishedAt={job.publishedAt}
+              opened={publications?.[0]?.opened}
             >
               Original listing <ArrowUpRight />
-            </a>
+            </SourceLink>
           )}
         </div>
       </div>

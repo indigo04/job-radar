@@ -37,7 +37,7 @@ test('Railway preflight accepts a complete environment and stops before migratio
 });
 
 /** Verify the actual production build, including statically rendered sign-in links. */
-test('Vercel build proxies only the six browser paths', () => {
+test('Vercel build proxies only the seven browser paths', () => {
   const build = spawnSync('npm', ['run', 'build'], {
     cwd: 'frontend', encoding: 'utf8',
     env: {
@@ -48,7 +48,7 @@ test('Vercel build proxies only the six browser paths', () => {
   assert.equal(build.status, 0, build.stderr + build.stdout);
   const { rewrites } = JSON.parse(readFileSync('frontend/.next/routes-manifest.json', 'utf8'));
   const routes = Object.values(rewrites).flat().map(({ source, destination }) => [source, destination]);
-  assert.deepEqual(routes, ['auth/google', 'auth/google/callback', 'auth/logout', 'profile', 'profile/history', 'profile/telegram']
+  assert.deepEqual(routes, ['auth/google', 'auth/google/callback', 'auth/logout', 'profile', 'profile/history', 'profile/telegram', 'profile/opened']
     .map((path) => ['/api/v1/' + path, api + '/' + path]));
   const html = readFileSync('frontend/.next/server/app/index.html', 'utf8');
   assert.match(html, /href="\/api\/v1\/auth\/google"/);

@@ -151,8 +151,11 @@ test("supports keyboard selection, dismissal and clearing without losing sibling
   await expect(page).toHaveURL(/category=FRONTEND/);
   await expect(page).toHaveURL(/minScore=50/);
   await expect(roles).toHaveText("Frontend");
-  await choose(page, "Sort by", "Newest first");
-  await expect(page).toHaveURL(/sort=newest/);
+  await expect(page.getByRole("combobox", { name: "Sort by" })).toHaveText(
+    "Newest first",
+  );
+  await choose(page, "Sort by", "Best match");
+  await expect(page).toHaveURL(/sort=score/);
   await roles.click();
   await page.getByLabel("Search vacancies").click();
   await expect(page.getByRole("listbox")).toBeHidden();
@@ -160,7 +163,10 @@ test("supports keyboard selection, dismissal and clearing without losing sibling
   await choose(page, "All roles", "All roles");
   await expect(page).not.toHaveURL(/category=FRONTEND/);
   await expect(page).toHaveURL(/minScore=50/);
-  await expect(page).toHaveURL(/sort=newest/);
+  await expect(page).toHaveURL(/sort=score/);
+  await choose(page, "Sort by", "Newest first");
+  await expect(page).not.toHaveURL(/sort=score/);
+  await expect(page).toHaveURL(/minScore=50/);
 });
 
 test.describe("touch filters", () => {

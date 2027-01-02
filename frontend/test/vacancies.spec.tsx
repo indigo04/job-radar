@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { renderToStaticMarkup as html } from "react-dom/server";
 import { job, other, list } from "./fixtures";
 import { display, salary } from "../src/features/vacancies/format";
@@ -9,6 +9,7 @@ import {
   listQuery,
   accountLink,
 } from "../src/features/vacancies/filters/query";
+vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 it.each([
   ["ASHBY_WEB3", "Ashby Web3"],
   ["LEVER_WEB3", "Lever Web3"],
@@ -87,12 +88,12 @@ it("keeps filter parameters canonical and selection independent of pagination", 
     workFormat: "REMOTE",
     source: "DOU",
     minScore: "50",
-    sort: "newest",
+    sort: "score",
     page: "2",
     q: " C++ ",
   });
   expect(query.toString()).toBe(
-    "q=C%2B%2B&category=FULLSTACK&seniority=MIDDLE&workFormat=REMOTE&source=DOU&minScore=50&sort=newest&page=2",
+    "q=C%2B%2B&category=FULLSTACK&seniority=MIDDLE&workFormat=REMOTE&source=DOU&minScore=50&sort=score&page=2",
   );
   expect(accountLink(query, { job: "first" })).toContain("page=2&job=first");
   expect(accountLink(query)).not.toContain("job=");
@@ -118,6 +119,7 @@ it("keeps filter parameters canonical and selection independent of pagination", 
 it("keeps every named board link, including same-day reposts and a missing publication date", () => {
   const publications = ["ROBOTA_UA", "DJINNI", "ROBOTA_UA"].map((name, i) => ({
     id: String(i),
+    opened: i === 0,
     name,
     url: "https://example.org/apply/" + i,
     firstSeenAt: job.firstSeenAt,
@@ -136,6 +138,16 @@ it("keeps every named board link, including same-day reposts and a missing publi
   );
   expect(card).toContain("Robota.ua ×2 · Djinni");
   expect(card).toContain("Updated 2 Mar 2026");
+  expect(card).toContain("Opened 1/3");
+  expect(
+    html(
+      <JobCard
+        job={{ ...job, publications: publications.slice(0, 1) }}
+        selected={false}
+        href="/account"
+      />,
+    ),
+  ).toContain("Opened</span>");
   expect(
     html(
       <JobDetails job={{ ...job, publications: publications.slice(0, 1) }} />,
@@ -144,6 +156,7 @@ it("keeps every named board link, including same-day reposts and a missing publi
 });
 
 it("uses archive sort defaults and ignores unsupported views", () => {
+  expect(accountLink(listQuery({ sort: "newest" }))).toBe("/account");
   expect(accountLink(listQuery({ view: "archive", sort: "newest" }))).toBe(
     "/account?view=archive",
   );

@@ -70,7 +70,7 @@ JOBRADAR_API_URL=/api/v1
 JOBRADAR_INTERNAL_API_URL=https://my-api.up.railway.app/api/v1
 ```
 
-The [external rewrites](https://vercel.com/docs/rewrites) cover only `/auth/google`, `/auth/google/callback`, `/auth/logout`, `/profile`, `/profile/history` and `/profile/telegram` under `/api/v1`. The browser receives host-only secure cookies on the Vercel origin. Server Components forward only the session to the trusted backend. Never add Google, scraper, database, Observe or delivery secrets to Vercel. Rebuild after changing either URL.
+The [external rewrites](https://vercel.com/docs/rewrites) cover only `/auth/google`, `/auth/google/callback`, `/auth/logout`, `/profile`, `/profile/history`, `/profile/telegram` and `/profile/opened` under `/api/v1`. The browser receives host-only secure cookies on the Vercel origin. Server Components forward only the session to the trusted backend. Never add Google, scraper, database, Observe or delivery secrets to Vercel. Rebuild after changing either URL.
 
 ## 5. Verify and start collection
 
@@ -224,9 +224,9 @@ GitHub can delay scheduled events for hours. A [Neon Function Trigger](https://n
 This schedule runs independently of `jobradar-backup`. It checks the public API even when neither scraper runs. A cold HTTP startup checks the durable deadline. An already running API uses its own timer. Neither the GET request nor a GitHub dispatch counts as a scraper result.
 
 1. Run `npm --prefix scraper run build:watchdog` after installing the scraper dependencies. Zip only `scraper/dist/watchdog/index.mjs` as `index.mjs` at the archive root.
-2. Deploy a separate Node.js 24 Neon Function named `jobradarwatchdog` on the production branch. Set its public configuration `JOBRADAR_PUBLIC_API_URL` to the Railway root, for example `https://my-api.up.railway.app/api/v1`. The handler requires HTTPS and rejects redirects, credentials and query parameters. It needs no application secrets.
+2. Deploy a separate Node.js 24 Neon Function named `jobradarwatchdog` on the production branch. Set its public configuration `JOBRADAR_PUBLIC_API_URL` to the Railway root, for example `https://my-api.up.railway.app/api/v1`. Set `JOBRADAR_PUBLIC_WEB_URL` to the stable Vercel origin, for example `https://my-jobs.vercel.app`. The handler requires HTTPS and rejects redirects, credentials and query parameters. It needs no application secrets.
 3. Create the schedule `jobradar-watchdog` targeting `/wake` on that function every 20 minutes with UTC cron `2,22,42 * * * *`. Leave the GitHub schedule and function unchanged. Keep inherited triggers disabled on test branches.
-4. Verify a plain POST returns 403. Check the scheduled function logs for `JobRadar watchdog API HTTP 200` and verify the [monitor clock](#verify-automatic-scraper-monitoring) separately. A 200 confirms API reachability only. Disable this trigger to pause wake requests.
+4. Verify a plain POST returns 403. Check the scheduled function logs for `JobRadar watchdog API HTTP 200` and verify the [monitor clock](#verify-automatic-scraper-monitoring) separately. With the web origin set, also expect `Owner guard HTTP 401 pass` for an anonymous GET to `/api/v1/auth/me` and `Dashboard HTTP 200 pass` for the sign-in screen at `/account`. Each probe logs elapsed milliseconds. Any failed check returns 502 from the scheduled function. Consult Neon function logs to investigate. These public probes cannot verify a signed-in session. Disable this trigger to pause wake requests.
 
 Sleep can add up to one normal 20-minute interval to the 60-minute threshold, plus scheduler and startup delays. Telegram delivery still depends on the API, PostgreSQL and Telegram being reachable. Check free-tier usage after enabling scheduled wake-ups.
 

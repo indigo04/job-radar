@@ -15,6 +15,7 @@ export function JobCard({
   selected: boolean;
   href: string;
 }) {
+  const opened = job.publications?.filter((p) => p.opened).length;
   return (
     <Link
       href={href}
@@ -43,6 +44,13 @@ export function JobCard({
       <SkillTags skills={job.skills} limit={3} />
       <span className="mt-1 flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-muted">
         <span>{sources(job)}</span>
+        {opened && job.publications ? (
+          <span className="rounded-md bg-emerald-400/10 px-2 py-1 font-medium text-emerald-300">
+            ✓ Opened
+            {job.publications.length > 1 &&
+              " " + opened + "/" + job.publications.length}
+          </span>
+        ) : null}
         <span className="whitespace-nowrap">
           {job.closedAt ? (
             <span className="text-amber-200">

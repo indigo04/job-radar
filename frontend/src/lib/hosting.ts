@@ -28,5 +28,6 @@ export function browserRewrites(env: HostingEnvironment) {
     "/profile",
     "/profile/history",
     "/profile/telegram",
+    "/profile/opened",
   ].map((path) => ({ source: "/api/v1" + path, destination: base + path }));
 }

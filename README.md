@@ -4,6 +4,8 @@ I’m building JobRadar for my own job search and as a portfolio project. I want
 
 JobRadar collects, stores and scores vacancies against a configurable candidate profile. A NestJS scraper normalizes vacancies from multiple providers and submits them to a backend that owns the PostgreSQL database. The read API exposes ranked vacancies and their details. After Google sign-in, the owner can search and compare vacancies, inspect the scoring evidence and edit skills in a responsive dashboard. Optional email and Telegram alerts link to new matches and the original listings.
 
+The dashboard opens with **Newest first**. Choose a vacancy, compare the requirements and follow **Original listing** or a link under **Where to apply**. An **Opened** label follows each source link across devices. Applications take place on the original website. JobRadar does not infer that you submitted one.
+
 ## Stack and project layout
 
 | Directory | Stack | Responsibility |
@@ -85,15 +87,24 @@ Configure the Google web client and owner subject in `backend/.env`, then follow
 
 ## Use the dashboard
 
-1. **Vacancies** shows up to 12 active jobs per page. Matching hides explicit conflicts in occupation, core technology or experience from the dashboard and alerts. Jobs with missing evidence remain available. Start with **Best match** or choose **Newest first**. Submit a search with Enter, then narrow it by role, seniority, work format, source or minimum score. **50+ points** includes exactly 50. Changing filters leaves alert settings unchanged.
+1. **Vacancies** shows up to 12 active jobs per page. Matching hides explicit conflicts in occupation, core technology or experience from the dashboard and alerts. Jobs with missing evidence remain available. **Newest first** is the default. Choose **Best match** to rank by score. Submit a search with Enter, then narrow it by role, seniority, work format, source or minimum score. **50+ points** includes exactly 50. Changing filters leaves alert settings unchanged.
 2. Select a vacancy to read the description, pay, work arrangements and language requirements. **Match breakdown** explains points for each criterion, missing skills and location restrictions. **Original listing** opens a single posting. When the same vacancy appears again, **Where to apply** lists the separate links and dates, including reposts on the same board. Choose **Open vacancy page** (expand icon) to open the private `/jobs/<id>` link in the same tab. Use Back to restore the selected vacancy and filters. If the session has expired, sign in to continue to the same vacancy. On a phone, open **Filters** to refine the search and **All vacancies** to return from a preview.
 3. Open [Profile](http://localhost:3000/account/profile) to see every skill once under **All roles**. Search by name or filter by role. Each row shows the shared level and assigned roles. Choose **Add skill** or **Edit**, enter a name, select a level and choose one or more roles. Apply your edits and choose **Save & rescore** before leaving. Use a writable local profile or the hosted PostgreSQL profile. The backend recalculates existing scores without sending alerts. [Dashboard guide](frontend/README.md)
 4. Open **Version history** to compare previous skill levels and roles with the current profile. **Load as draft** restores a complete snapshot for review. Use **Discard draft** to cancel or **Save & rescore** to persist it without sending alerts. JobRadar keeps the last 20 replaced profiles starting with the first change after the upgrade.
 5. Open **Telegram deliveries** to review the latest 20 vacancy deliveries. Check the private chat before choosing **Review retry** and **Missing, retry once**. A lost acknowledgement may mean the message already arrived.
+6. Open [Sources](http://localhost:3000/account/sources) to check the last full success and latest collection for each enabled board. Expand **Earlier runs** for Mac, GitHub Actions and manual attempts. Times use Kyiv time. **Refresh** reloads the snapshot without starting a scrape.
+
+**Opened** records a click from the dashboard or the private vacancy page. **Opened 1/3** means two links in that group are still unmarked. A separate posting, a confirmed renewal or a reopening gives you a fresh link to check. Simply reading the preview leaves the label unchanged.
 
 Matching publications share a card and count once toward pagination. **Updated** reflects the latest publication or discovery in that group. Choose **Newest first** to surface new links. Filtering by one board keeps all matching application links visible. A new eligible source ID can trigger another email and Telegram message, even on the same board. Refreshing a known ID only triggers another alert for a fresh publication whose timestamp has advanced by at least 24 hours.
 
 The dashboard and profile share custom select menus. Use the arrow keys to move through an open menu, Enter to choose and Escape to cancel. The dashboard URL retains the submitted filters, sort, page and selected vacancy. The dark interface uses neon-red accents. A compact list starts at 320 CSS pixels, portrait tablets can show two cards per row and wider screens display the list and preview side by side. Typography and controls scale up for high-resolution displays.
+
+## Check service health
+
+Open **Sources** to see the time since the last automatic result, API uptime, resident memory, PostgreSQL database size and query time. **Low volume** highlights three unusually small successful runs on a full feed. [Reading the indicators](frontend/README.md#source-health) explains the sample window and cache exceptions. The [external watchdog](deploy/README.md#external-timer) checks public routing, anonymous API access controls and the dashboard sign-in page independently of the scraper. Its logs are separate from vacancy alerts.
+
+Use provider dashboards for monthly allowances. The measurements on **Sources** describe a single process and database at the time of the request. They cannot determine a hosting invoice.
 
 ## Browse vacancies through the API
 

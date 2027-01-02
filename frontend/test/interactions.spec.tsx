@@ -40,7 +40,7 @@ it("submits filter changes and search clearing but waits for Enter during typing
   fireEvent.click(toggle);
   expect(toggle.getAttribute("aria-expanded")).toBe("false");
   rerender(
-    <Toolbar query={new URLSearchParams("sort=newest&q=Vue&minScore=60")} />,
+    <Toolbar query={new URLSearchParams("q=Vue&minScore=60")} />,
   );
   expect(screen.getByDisplayValue("Vue")).toBeTruthy();
   expect(screen.getByText("60+ points")).toBeTruthy();

@@ -29,7 +29,7 @@ export function Workspace({
             <span className="size-5 phone:size-6 tablet:size-8">
               <Radar />
             </span>
-            <span className="max-phone:sr-only">JobRadar</span>
+            <span className="max-[30rem]:sr-only">JobRadar</span>
           </div>
           <Navigation section={section} />
           <div className="ml-auto hidden min-w-0 items-center gap-2 tablet:flex">
